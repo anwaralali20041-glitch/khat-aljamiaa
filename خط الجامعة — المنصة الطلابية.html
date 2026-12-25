@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خط الجامعة — المنصة الطلابية</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Tajawal', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background: #f4f7fb; color: #0f172a; -webkit-tap-highlight-color: transparent; }
+    .hero-gradient { background: linear-gradient(135deg, #0b1f3a 0%, #13315c 55%, #0f4c5c 100%); }
+    .role-card { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+    .role-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.14); }
+    .modal-backdrop { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); }
+    .choice-pill { transition: all 0.15s ease; }
+    .choice-pill.active { background: #0b1f3a; color: #ffffff; border-color: #0b1f3a; }
+    .area-chip.active { background: #059669; color: #ffffff; border-color: #059669; }
+    .line-card.active { border-color: #059669; background: #ecfdf5; }
+    .nav-tab { white-space: nowrap; transition: all 0.15s ease; }
+    .nav-tab.active { background: #0b1f3a; color: #ffffff; }
+    .admin-tab.active { background: #059669; color: #ffffff; border-color: #059669; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .sos-pulse { animation: sosPulse 2s infinite; }
+    @keyframes sosPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.55); }
+      50% { box-shadow: 0 0 0 12px rgba(225, 29, 72, 0); }
+    }
+    .star-btn { transition: transform 0.12s ease; }
+    .star-btn:hover { transform: scale(1.15); }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Sticky Header (Admin is HIDDEN from public UI) -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <button id="brandSecretBtn" type="button" class="flex items-center gap-2 text-right focus:outline-none shrink-0" title="خط الجامعة">
+        <div class="w-9 h-9 rounded-xl hero-gradient flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="bus-front" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base font-extrabold text-slate-900 leading-none">خط الجامعة</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">البصرة</span>
+          </div>
+          <p class="text-[10px] text-slate-500 mt-0.5">نقل جامعي موثّق ومضمون</p>
+        </div>
+      </button>
+
+      <div id="headerAdminBadge" class="hidden items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-slate-900 text-emerald-300 text-[10px] font-bold">وضع المشغّل</span>
+        <button id="logoutAdminBtn" type="button" class="px-2.5 py-1 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">خروج</button>
+      </div>
+    </div>
+
+    <!-- Public Navigation Tabs (No Admin Tab Shown to Users!) -->
+    <div class="border-t border-slate-100 bg-slate-50/80">
+      <div class="max-w-6xl mx-auto px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button type="button" data-view="home" class="nav-tab active px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200">الرئيسية</button>
+        <button type="button" data-view="student-reg" class="nav-tab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200">تسجيل الطالب</button>
+        <button type="button" data-view="driver-reg" class="nav-tab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200">تسجيل السائق</button>
+        <button type="button" data-view="student-daily" class="nav-tab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200">يومية الطالب (SOS)</button>
+        <button type="button" data-view="driver-daily" class="nav-tab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200">يومية السائق</button>
+        <button type="button" data-view="chat" class="nav-tab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200">محادثة الخط</button>
+        <button id="adminNavTab" type="button" data-view="admin" class="nav-tab hidden px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200">لوحة الإدارة</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+
+    <!-- ==================== VIEW 1: HOME (Only Student & Driver visible) ==================== -->
+    <section id="view-home" class="app-view">
+      <div class="hero-gradient text-white">
+        <div class="max-w-5xl mx-auto px-4 py-10 sm:py-14">
+          <div class="max-w-2xl">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-emerald-300 text-xs font-bold mb-4">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              <span>وساطة مالية وتنظيمية مباشرة • نبدأ من البصرة</span>
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight">
+              خطك الجامعي اليومي، بأمان وتوقيت مضبوط وضمان مالي للطرفين
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-slate-200 leading-relaxed">
+              ربط تلقائي ذكي بين الطلاب والسواق الموثّقين حسب المناطق التي يغطيها السائق، مع وصولات فورية لولي الأمر، وعدّ تلقائي للتأخير، وتأكيد مزدوج لكل رحلة.
+            </p>
+            <div class="mt-6 flex flex-wrap gap-3">
+              <a href="#roles-section" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">
+                <span>اختر دورك للبدء</span>
+                <i data-lucide="arrow-down" class="w-4 h-4"></i>
+              </a>
+              <button id="openEscrowBtn" type="button" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm transition">
+                <i data-lucide="wallet" class="w-4 h-4 text-emerald-300"></i>
+                <span>آلية الضمان المالي</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-4">
+              <p class="text-sm font-bold flex items-center gap-2"><i data-lucide="badge-check" class="w-4 h-4 text-emerald-300"></i> سواق موثّقون</p>
+              <p class="text-xs text-slate-300 mt-1">صورة السائق + صور السيارة + الهوية والسنوية</p>
+            </div>
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-4">
+              <p class="text-sm font-bold flex items-center gap-2"><i data-lucide="timer" class="w-4 h-4 text-sky-300"></i> عدّ تأخير تلقائي</p>
+              <p class="text-xs text-slate-300 mt-1">5 د أساسية + 3 طوارئ (10 د) بالشهر</p>
+            </div>
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-4">
+              <p class="text-sm font-bold flex items-center gap-2"><i data-lucide="shield-alert" class="w-4 h-4 text-amber-300"></i> أمان وزر SOS</p>
+              <p class="text-xs text-slate-300 mt-1">اتصال مباشر بـ 911 ووصولات فورية لولي الأمر</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="roles-section" class="max-w-4xl mx-auto px-4 py-10">
+        <div class="text-center max-w-xl mx-auto mb-6">
+          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">اختَر دورك في خط الجامعة</h3>
+          <p class="text-sm text-slate-600 mt-1">سجّل حسابك وابدأ فوراً في تجربة المنصة.</p>
+        </div>
+
+        <!-- ONLY Student & Driver cards shown publicly -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="role-card bg-white rounded-3xl border-2 border-slate-200 p-6 flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center mb-4">
+                <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+              </div>
+              <h4 class="text-lg font-extrabold text-slate-900">طالب / طالبة</h4>
+              <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+                سجّل بياناتك ومنطقتك ورقم ولي الأمر ليتم ربطك تلقائياً بأقرب سائق موثّق يغطي منطقتك، مع شاشة يومية تضم زر الطوارئ SOS.
+              </p>
+            </div>
+            <div class="mt-5 flex flex-col gap-2">
+              <button type="button" data-go="student-reg" class="w-full py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold transition">تسجيل طالب جديد</button>
+              <button type="button" data-go="student-daily" class="w-full py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition">فتح شاشة الطالب اليومية (SOS)</button>
+            </div>
+          </div>
+
+          <div class="role-card bg-white rounded-3xl border-2 border-slate-200 p-6 flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4">
+                <i data-lucide="car-front" class="w-6 h-6"></i>
+              </div>
+              <h4 class="text-lg font-extrabold text-slate-900">سائق خط</h4>
+              <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+                ارفع صورتك الشخصية وصور السيارة والهوية والسنوية وحدد المناطق التي تغطيها، وأدر رحلاتك اليومية بعدّ تأخير تلقائي.
+              </p>
+            </div>
+            <div class="mt-5 flex flex-col gap-2">
+              <button type="button" data-go="driver-reg" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">تسجيل وتوثيق سائق</button>
+              <button type="button" data-go="driver-daily" class="w-full py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">فتح شاشة السائق اليومية</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: STUDENT REGISTRATION ==================== -->
+    <section id="view-student-reg" class="app-view hidden">
+      <div class="max-w-3xl mx-auto px-4 py-8">
+        <h2 class="text-lg font-extrabold text-slate-900 mb-4">تسجيل الطالب / الطالبة</h2>
+
+        <div id="studentFormCard" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="hero-gradient text-white px-6 py-4">
+            <p class="text-sm font-extrabold">بيانات الطالب والمطابقة التلقائية</p>
+            <p class="text-xs text-slate-200 mt-0.5">بمجرد التسجيل، يربطك النظام تلقائياً بأقرب سائق موثّق يغطي منطقتك.</p>
+          </div>
+
+          <form id="studentRegForm" class="p-6 space-y-5" novalidate>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="stFullName" class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل <span class="text-rose-500">*</span></label>
+                <input id="stFullName" type="text" placeholder="مثال: علي حسين جاسم" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+              </div>
+              <div>
+                <label for="stArea" class="block text-xs font-bold text-slate-700 mb-1">المنطقة / الحي السكني (البصرة) <span class="text-rose-500">*</span></label>
+                <select id="stArea" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white"></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
+              <div>
+                <label for="stUniversity" class="block text-xs font-bold text-slate-700 mb-1">الجامعة <span class="text-rose-500">*</span></label>
+                <select id="stUniversity" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white">
+                  <option value="">اختر الجامعة...</option>
+                  <option value="جامعة البصرة - كرمة علي">جامعة البصرة - كرمة علي</option>
+                  <option value="جامعة البصرة - باب الزبير">جامعة البصرة - باب الزبير</option>
+                  <option value="الجامعة التقنية الجنوبية">الجامعة التقنية الجنوبية</option>
+                  <option value="جامعة البصرة للنفط والغاز">جامعة البصرة للنفط والغاز</option>
+                  <option value="جامعة المعقل">جامعة المعقل</option>
+                  <option value="جامعة شط العرب">جامعة شط العرب</option>
+                </select>
+              </div>
+              <div>
+                <label for="stCollege" class="block text-xs font-bold text-slate-700 mb-1">الكلية <span class="text-rose-500">*</span></label>
+                <input id="stCollege" type="text" placeholder="مثال: الهندسة" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+              </div>
+              <div>
+                <label for="stDepartment" class="block text-xs font-bold text-slate-700 mb-1">القسم / المرحلة <span class="text-rose-500">*</span></label>
+                <input id="stDepartment" type="text" placeholder="مثال: حاسوب - ثانية" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100">
+              <label class="block text-xs font-bold text-slate-700 mb-2">وقت الدوام <span class="text-rose-500">*</span></label>
+              <div class="grid grid-cols-3 gap-2" id="scheduleGroup">
+                <button type="button" data-schedule="صباحي" class="choice-pill active px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">صباحي</button>
+                <button type="button" data-schedule="مسائي" class="choice-pill px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 bg-white">مسائي</button>
+                <button type="button" data-schedule="متقطع" class="choice-pill px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 bg-white">متقطع</button>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100">
+              <label class="block text-xs font-bold text-slate-700 mb-2">نوع الخط المطلوب <span class="text-rose-500">*</span></label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="lineTypeGroup">
+                <button type="button" data-line="عادي" class="line-card active p-2.5 rounded-2xl border-2 border-slate-200 text-right bg-white">
+                  <p class="text-xs font-extrabold">عادي</p>
+                </button>
+                <button type="button" data-line="سيارات حديثة" class="line-card p-2.5 rounded-2xl border-2 border-slate-200 text-right bg-white">
+                  <p class="text-xs font-extrabold">سيارات حديثة</p>
+                </button>
+                <button type="button" data-line="VIP" class="line-card p-2.5 rounded-2xl border-2 border-slate-200 text-right bg-white">
+                  <p class="text-xs font-extrabold text-amber-800">VIP</p>
+                </button>
+                <button type="button" data-line="بنات فقط" class="line-card p-2.5 rounded-2xl border-2 border-slate-200 text-right bg-white">
+                  <p class="text-xs font-extrabold text-rose-700">بنات فقط</p>
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100">
+              <div class="mb-3 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                <strong>شرط أساسي:</strong> رقم ولي الأمر مطلوب لاستلام الوصولات الإلكترونية وتأكيد الموثوقية.
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="stPhone" class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف الطالب <span class="text-rose-500">*</span></label>
+                  <input id="stPhone" type="tel" inputmode="numeric" dir="ltr" placeholder="077XXXXXXXX" class="w-full text-right px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+                </div>
+                <div>
+                  <label for="stGuardianPhone" class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف ولي الأمر <span class="text-rose-500">*</span></label>
+                  <input id="stGuardianPhone" type="tel" inputmode="numeric" dir="ltr" placeholder="078XXXXXXXX" class="w-full text-right px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <div id="studentFormError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold"></div>
+
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition">
+              تسجيل الطالب وتشغيل الربط التلقائي
+            </button>
+          </form>
+        </div>
+
+        <div id="studentSuccessCard" class="hidden bg-white rounded-3xl border-2 border-emerald-200 p-6 space-y-4">
+          <div id="studentSuccessHeader"></div>
+          <div id="studentSummaryBox" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-go="student-daily" class="px-4 py-2 rounded-xl bg-sky-700 text-white text-xs font-bold">فتح يومية الطالب</button>
+            <button id="addAnotherStudentBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">تسجيل طالب آخر</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: DRIVER REGISTRATION ==================== -->
+    <section id="view-driver-reg" class="app-view hidden">
+      <div class="max-w-3xl mx-auto px-4 py-8">
+        <h2 class="text-lg font-extrabold text-slate-900 mb-4">تسجيل وتوثيق السائق</h2>
+
+        <div id="driverFormCard" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="hero-gradient text-white px-6 py-4">
+            <p class="text-sm font-extrabold">المستمسكات + صورة السائق + صور السيارة + المناطق</p>
+            <p class="text-xs text-slate-200 mt-0.5">حدد كل المناطق التي تغطيها ليتم ربط الطلاب بك تلقائياً بعد موافقة الإدارة.</p>
+          </div>
+
+          <form id="driverRegForm" class="p-6 space-y-5" novalidate>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="drName" class="block text-xs font-bold text-slate-700 mb-1">اسم السائق الكامل <span class="text-rose-500">*</span></label>
+                <input id="drName" type="text" placeholder="مثال: مرتضى كريم عبيد" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+              </div>
+              <div>
+                <label for="drPhone" class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف السائق <span class="text-rose-500">*</span></label>
+                <input id="drPhone" type="tel" inputmode="numeric" dir="ltr" placeholder="077XXXXXXXX" class="w-full text-right px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
+              <div>
+                <label for="drVehicleType" class="block text-xs font-bold text-slate-700 mb-1">نوع السيارة <span class="text-rose-500">*</span></label>
+                <select id="drVehicleType" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white">
+                  <option value="صالون">صالون (4 ركاب)</option>
+                  <option value="ستاركس">ستاركس (11 راكب)</option>
+                  <option value="كوستر">كوستر (18–24 راكب)</option>
+                  <option value="خط مخصص">خط مخصص</option>
+                </select>
+              </div>
+              <div>
+                <label for="drCarModel" class="block text-xs font-bold text-slate-700 mb-1">الموديل / اللون <span class="text-rose-500">*</span></label>
+                <input id="drCarModel" type="text" placeholder="مثال: إلنترا 2022 أبيض" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+              </div>
+              <div>
+                <label for="drSeats" class="block text-xs font-bold text-slate-700 mb-1">عدد المقاعد الفارغة <span class="text-rose-500">*</span></label>
+                <input id="drSeats" type="number" min="1" max="30" value="4" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+              <div>
+                <label for="drUniversity" class="block text-xs font-bold text-slate-700 mb-1">الجامعة المستهدفة <span class="text-rose-500">*</span></label>
+                <select id="drUniversity" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white">
+                  <option value="الكل">جميع جامعات البصرة</option>
+                  <option value="جامعة البصرة - كرمة علي">جامعة البصرة - كرمة علي</option>
+                  <option value="جامعة البصرة - باب الزبير">جامعة البصرة - باب الزبير</option>
+                  <option value="الجامعة التقنية الجنوبية">الجامعة التقنية الجنوبية</option>
+                  <option value="جامعة البصرة للنفط والغاز">جامعة البصرة للنفط والغاز</option>
+                  <option value="جامعة المعقل">جامعة المعقل</option>
+                  <option value="جامعة شط العرب">جامعة شط العرب</option>
+                </select>
+              </div>
+              <div>
+                <label for="drLineCategory" class="block text-xs font-bold text-slate-700 mb-1">فئة الخط</label>
+                <select id="drLineCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white">
+                  <option value="عادي">عادي</option>
+                  <option value="سيارات حديثة">سيارات حديثة</option>
+                  <option value="VIP">VIP</option>
+                  <option value="بنات فقط">بنات فقط</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Multiple Areas for Auto-Matching -->
+            <div class="pt-3 border-t border-slate-100">
+              <label class="block text-xs font-extrabold text-slate-900 mb-2">المناطق التي تغطيها (اختر منطقة أو أكثر للربط التلقائي) <span class="text-rose-500">*</span></label>
+              <input id="driverAreaSearch" type="text" placeholder="ابحث عن منطقة أو قضاء (مثال: الزبير، المعقل، أبو الخصيب)..." class="w-full mb-2.5 px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white" />
+              <div id="driverAreasChips" class="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-2 rounded-2xl bg-slate-50 border border-slate-200"></div>
+            </div>
+
+            <!-- Required Photos: Driver Photo, Car Photos (Multiple), ID, Registration -->
+            <div class="pt-3 border-t border-slate-100 space-y-3">
+              <p class="text-xs font-extrabold text-slate-900">الصور والمستمسكات المطلوبة</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="cursor-pointer block p-3.5 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 text-center transition">
+                  <input id="drPhotoFile" type="file" accept="image/*" class="hidden" />
+                  <i data-lucide="user-circle" class="w-6 h-6 mx-auto text-sky-600 mb-1"></i>
+                  <p class="text-xs font-bold text-slate-800">صورة شخصية للسائق <span class="text-rose-500">*</span></p>
+                  <p id="drPhotoFileName" class="text-[11px] text-slate-500 mt-1">اضغط لرفع صورة السائق</p>
+                  <div id="drPhotoPreview" class="mt-2 flex justify-center"></div>
+                </label>
+
+                <label class="cursor-pointer block p-3.5 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 text-center transition">
+                  <input id="drCarPhotosFile" type="file" accept="image/*" multiple class="hidden" />
+                  <i data-lucide="images" class="w-6 h-6 mx-auto text-emerald-600 mb-1"></i>
+                  <p class="text-xs font-bold text-slate-800">صور السيارة (صورة أو أكثر) <span class="text-rose-500">*</span></p>
+                  <p id="drCarPhotosLabel" class="text-[11px] text-slate-500 mt-1">اضغط لاختيار صور السيارة</p>
+                  <div id="drCarPhotosPreview" class="mt-2 flex flex-wrap justify-center gap-1.5"></div>
+                </label>
+
+                <label class="cursor-pointer block p-3.5 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 text-center transition">
+                  <input id="drIdFile" type="file" accept="image/*" class="hidden" />
+                  <i data-lucide="id-card" class="w-6 h-6 mx-auto text-slate-500 mb-1"></i>
+                  <p class="text-xs font-bold text-slate-800">صورة الهوية الشخصية <span class="text-rose-500">*</span></p>
+                  <p id="drIdFileName" class="text-[11px] text-slate-500 mt-1">اضغط لاختيار صورة</p>
+                  <div id="drIdPreview" class="mt-2 flex justify-center"></div>
+                </label>
+
+                <label class="cursor-pointer block p-3.5 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 text-center transition">
+                  <input id="drRegFile" type="file" accept="image/*" class="hidden" />
+                  <i data-lucide="file-text" class="w-6 h-6 mx-auto text-slate-500 mb-1"></i>
+                  <p class="text-xs font-bold text-slate-800">صورة سنوية السيارة <span class="text-rose-500">*</span></p>
+                  <p id="drRegFileName" class="text-[11px] text-slate-500 mt-1">اضغط لاختيار صورة</p>
+                  <div id="drRegPreview" class="mt-2 flex justify-center"></div>
+                </label>
+              </div>
+            </div>
+
+            <div id="driverFormError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold"></div>
+
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition">
+              إرسال طلب التوثيق للإدارة
+            </button>
+          </form>
+        </div>
+
+        <div id="driverSuccessCard" class="hidden bg-white rounded-3xl border-2 border-emerald-200 p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center"><i data-lucide="clock" class="w-6 h-6"></i></div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">طلبك قيد مراجعة الإدارة</h3>
+              <p class="text-xs text-slate-600">بعد موافقة الإدارة سيتم تفعيل شارة التوثيق وربط الطلاب المطابقين لمناطقك تلقائياً.</p>
+            </div>
+          </div>
+          <button id="addAnotherDriverBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">تسجيل سائق آخر</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: STUDENT DAILY SCREEN ==================== -->
+    <section id="view-student-daily" class="app-view hidden">
+      <div class="max-w-3xl mx-auto px-4 py-8 space-y-5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold text-slate-900">شاشة الطالب اليومية</h2>
+          <select id="activeStudentSelect" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold max-w-[200px]"></select>
+        </div>
+        <div id="studentDailyBody" class="space-y-5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: DRIVER DAILY SCREEN (With Auto Delay Timer!) ==================== -->
+    <section id="view-driver-daily" class="app-view hidden">
+      <div class="max-w-4xl mx-auto px-4 py-8 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">شاشة السائق اليومية</h2>
+            <p class="text-xs text-slate-500">يبدأ عدّ التأخير تلقائياً عند وصولك أمام بيت الطالب، ويسجَّل التأخير آلياً عند انتهاء المهلة.</p>
+          </div>
+          <select id="activeDriverSelect" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold max-w-[220px]"></select>
+        </div>
+        <div id="driverFollowupAlertBox" class="space-y-3"></div>
+        <div id="driverRosterList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5.5: LINE GROUP CHAT (Admin Monitored) ==================== -->
+    <section id="view-chat" class="app-view hidden">
+      <div class="max-w-3xl mx-auto px-4 py-8 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">محادثة الخط (السائق وطلاب السيارة)</h2>
+            <p class="text-xs text-slate-500">غرفة محادثة خاصة بكل خط — تضم فقط السائق والطلاب المرتبطين بسيارته.</p>
+          </div>
+          <select id="chatRoomSelect" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold max-w-[240px]"></select>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-900 text-emerald-300 text-xs font-bold flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+          <span>هذه المحادثة على اطلاع ومراقبة الإدارة لحماية سلامة الطلاب والسائق.</span>
+        </div>
+
+        <div id="chatWorkspace" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <!-- Room header + Sender switcher for testing -->
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div id="chatParticipantsInfo" class="font-bold text-slate-700">المشاركون: -</div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500">إرسال باسم:</span>
+              <select id="chatSenderSelect" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold"></select>
+            </div>
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="chatMessagesList" class="p-4 space-y-3 min-h-[280px] max-h-[420px] overflow-y-auto bg-slate-50/50"></div>
+
+          <!-- Quick coordination chips -->
+          <div id="chatQuickReplies" class="px-4 py-2 border-t border-slate-100 bg-white flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" data-quick-msg="وصلت قريب من بيتك" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 whitespace-nowrap">وصلت قريب من بيتك</button>
+            <button type="button" data-quick-msg="طلعت الآن للسيارة" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 whitespace-nowrap">طلعت الآن للسيارة</button>
+            <button type="button" data-quick-msg="تأخرت دقيقتين فقط" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 whitespace-nowrap">تأخرت دقيقتين فقط</button>
+            <button type="button" data-quick-msg="السيارة جاهزة للانطلاق" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 whitespace-nowrap">السيارة جاهزة للانطلاق</button>
+          </div>
+
+          <!-- Message Input -->
+          <form id="chatSendForm" class="p-3 border-t border-slate-200 bg-white flex items-center gap-2">
+            <input id="chatMessageInput" type="text" placeholder="اكتب رسالة للخط..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shrink-0">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>إرسال</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: OWNER-ONLY ADMIN DASHBOARD ==================== -->
+    <section id="view-admin" class="app-view hidden">
+      <div class="max-w-6xl mx-auto px-4 py-8 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">لوحة الإدارة الخاصة (كامل الصلاحيات)</h2>
+            <p class="text-xs text-slate-500">مخفية عن المستخدمين — التوثيق، الربط التلقائي، المالية والوصولات، ومراجعة التأخيرات.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="runAutoMatchAllBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">تشغيل الربط التلقائي الآن</button>
+            <button id="clearAllDataBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">تصفير كل البيانات</button>
+          </div>
+        </div>
+
+        <div id="adminKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button type="button" data-admin-tab="drivers" class="admin-tab active px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold whitespace-nowrap">توثيق السواق والصور</button>
+          <button type="button" data-admin-tab="matching" class="admin-tab px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold whitespace-nowrap">المطابقة والطلاب</button>
+          <button type="button" data-admin-tab="receipts" class="admin-tab px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold whitespace-nowrap">الوصولات والأرباح الصافية</button>
+          <button type="button" data-admin-tab="delays" class="admin-tab px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold whitespace-nowrap">التأخيرات والتعويض</button>
+          <button type="button" data-admin-tab="chats" class="admin-tab px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold whitespace-nowrap">مراقبة المحادثات</button>
+          <button type="button" data-admin-tab="settings" class="admin-tab px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold whitespace-nowrap">الإعدادات والصلاحيات</button>
+        </div>
+
+        <div id="adminTabContent" class="space-y-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer with discrete owner-only lock icon -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 mt-8">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2 text-xs text-slate-500">
+      <p><strong>خط الجامعة</strong> — البصرة، العراق • <span class="text-slate-400">v2.2</span> • <span id="firebaseSyncBadge" class="text-amber-600 font-bold">جاري الاتصال بـ Firebase...</span></p>
+      <div class="flex items-center gap-3">
+        <span class="text-rose-600 font-bold">طوارئ العراق: 911 / النجدة</span>
+        <button id="secretAdminLockBtn" type="button" class="text-slate-300 hover:text-slate-600 transition" title="دخول المالك">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold text-slate-900">عنوان</h3>
+        <button id="closeModalBtn" type="button" class="w-8 h-8 rounded-full bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 max-h-[70vh] overflow-y-auto text-sm text-slate-700"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button id="modalDoneBtn" type="button" class="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg text-center"></div>
+
+  <script>
+    const BASRA_AREAS = [
+      // الأقضية والنواحي
+      'أبو الخصيب', 'حمدان', 'الزبير', 'خور الزبير', 'سفوان', 'أم قصر', 'البرجسية',
+      'شط العرب', 'التنومة', 'الهارثة', 'الفاو', 'السيبة', 'القرنة', 'المدينة', 'الدير',
+      'الإمام الصادق', 'الشهيد عز الدين سليم', 'النشوة', 'كرمة علي',
+      // أحياء مركز البصرة
+      'العشار', 'البراضعية', 'الجزائر', 'الجبيلة', 'الجمهورية', 'الطويسة', 'بريهة',
+      'التحسينية', 'الحكيمية', 'دور النفط', 'خمسة ميل', 'الأصمعي الجديد', 'الأصمعي القديم',
+      'المعقل', 'حي الطليعة', 'حي الخليج العربي', 'حي المهندسين', 'الحيانية', 'المطيحة',
+      'القبلة', 'الوفود', 'الجمعيات', 'مناوي باشا', 'مناوي لجم', 'العباسية', 'حي الحسين',
+      'حي الأندلس', 'حي الزهراء', 'حي الرسالة', 'دور الموظفين', 'كوت الحجاج', 'الرميلة',
+      'الطوب', 'السيمر', 'حي الأمل', 'الموفقية', 'شقق الفاو', 'الصبخة', 'الجنينة', 'حي الشهداء'
+    ];
+
+    const BASRA_UNIVERSITIES = [
+      // الجامعات الحكومية
+      'جامعة البصرة - مجمع كرمة علي',
+      'جامعة البصرة - مجمع باب الزبير',
+      'جامعة البصرة - كلية الطب (الكورنيش)',
+      'الجامعة التقنية الجنوبية',
+      'جامعة البصرة للنفط والغاز',
+      // الجامعات والكليات الأهلية
+      'جامعة المعقل الأهلية',
+      'كلية العراق الجامعة',
+      'كلية الكنوز الجامعة',
+      'كلية البصرة للعلوم والتكنولوجيا',
+      'كلية الشرق للعلوم التقنية التخصصية',
+      'كلية شط العرب الجامعة'
+    ];
+
+    const APP_VERSION = '2.0.0-stable';
+    const STORAGE_KEY = 'khat_aljamia_clean_v2';
+
+    // Escape user-provided text before inserting into HTML (XSS protection)
+    function esc(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function createEmptyState() {
+      return {
+        adminPin: '1234',
+        commissionRatePercent: 10,
+        commissionSedanPercent: 10,
+        commissionStarexPercent: 5,
+        commissionOtherPercent: 5,
+        delayPenaltyIqd: 2000,
+        drivers: [],
+        students: [],
+        delays: [],
+        messages: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...createEmptyState(),
+            ...parsed,
+            drivers: Array.isArray(parsed.drivers) ? parsed.drivers : [],
+            students: Array.isArray(parsed.students) ? parsed.students : [],
+            delays: Array.isArray(parsed.delays) ? parsed.delays : [],
+            messages: Array.isArray(parsed.messages) ? parsed.messages : []
+          };
+        }
+      } catch (e) {}
+      return createEmptyState();
+    }
+
+    let appState = loadState();
+    // In-memory store for uploaded photo previews so localStorage never overflows
+    const mediaStore = {}; // { [driverId]: { photo, carPhotos: [], idImg, regImg } }
+
+    // ==================== FIREBASE FIRESTORE CONNECTION ====================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDnm8db68owBtl4ycTc8D2HLSWtcep4nPI",
+      authDomain: "khat-aljamia.firebaseapp.com",
+      projectId: "khat-aljamia",
+      storageBucket: "khat-aljamia.firebasestorage.app",
+      messagingSenderId: "177478323281",
+      appId: "1:177478323281:web:eb714ee65a1b80ba683c70"
+    };
+
+    let fbDb = null;
+    let isRemoteSync = false;
+
+    function setSyncBadge(text, cls) {
+      const el = document.getElementById('firebaseSyncBadge');
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'font-bold ' + cls;
+    }
+
+    function initFirebase() {
+      try {
+        if (!window.firebase || !firebase.initializeApp) {
+          setSyncBadge('وضع محلي (بدون إنترنت)', 'text-slate-500');
+          return;
+        }
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        fbDb = firebase.firestore();
+        const docRef = fbDb.collection('khat_aljamia').doc('main_state');
+
+        docRef.onSnapshot((snap) => {
+          if (snap.exists) {
+            const data = snap.data() || {};
+            isRemoteSync = true;
+            appState = {
+              ...createEmptyState(),
+              ...data,
+              drivers: Array.isArray(data.drivers) ? data.drivers : [],
+              students: Array.isArray(data.students) ? data.students : [],
+              delays: Array.isArray(data.delays) ? data.delays : [],
+              messages: Array.isArray(data.messages) ? data.messages : []
+            };
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+            setSyncBadge('متصل بالسيرفر ✓', 'text-emerald-600');
+            if (typeof renderStudentDaily === 'function' && !document.getElementById('view-student-daily').classList.contains('hidden')) renderStudentDaily();
+            if (typeof renderDriverDaily === 'function' && !document.getElementById('view-driver-daily').classList.contains('hidden')) renderDriverDaily();
+            if (typeof renderChat === 'function' && !document.getElementById('view-chat').classList.contains('hidden')) renderChat();
+            if (typeof renderAdmin === 'function' && !document.getElementById('view-admin').classList.contains('hidden')) renderAdmin();
+            isRemoteSync = false;
+          } else {
+            setSyncBadge('متصل بالسيرفر (جديد) ✓', 'text-emerald-600');
+          }
+        }, (err) => {
+          console.warn('Firestore snapshot notice:', err?.message || err);
+          setSyncBadge('محلي — فعّل Firestore', 'text-amber-600');
+        });
+      } catch (e) {
+        console.warn('Firebase init notice:', e?.message || e);
+        setSyncBadge('وضع محلي', 'text-slate-500');
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+      if (!fbDb || isRemoteSync) return;
+      try {
+        fbDb.collection('khat_aljamia').doc('main_state').set({
+          ...appState,
+          updatedAt: new Date().toISOString()
+        }).then(() => setSyncBadge('تم الحفظ بالسيرفر ✓', 'text-emerald-600'))
+          .catch(() => setSyncBadge('حُفظ محلياً (تحقق من قواعد Firestore)', 'text-amber-600'));
+      } catch (e) {}
+    }
+
+    let isAdminUnlocked = false;
+    let activeAdminTab = 'drivers';
+    let selectedStudentId = null;
+    let selectedDriverId = null;
+    let pendingRating = { time: 5, clean: 5, behavior: 5 };
+
+    // Per-student automatic delay timer map (driver view)
+    const driverTimers = {}; // { [studentId]: { seconds, mode: 'base'|'emergency', intervalId, running } }
+
+    function formatIqd(n) { return (Number(n) || 0).toLocaleString('en-US') + ' د.ع'; }
+    function getCommissionPercent(vehicleType) {
+      if (vehicleType === 'صالون') return Number(appState.commissionSedanPercent ?? 10);
+      if (vehicleType === 'ستاركس') return Number(appState.commissionStarexPercent ?? 5);
+      return Number(appState.commissionOtherPercent ?? 5);
+    }
+    function maskPhone(p) { return (!p || p.length < 7) ? 'مخفي' : p.slice(0, 4) + '***' + p.slice(-3); }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    const modalOverlay = document.getElementById('modalOverlay');
+    function openModal(title, html) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      modalOverlay.classList.remove('hidden');
+      modalOverlay.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeModal() {
+      modalOverlay.classList.add('hidden');
+      modalOverlay.classList.remove('flex');
+    }
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('modalDoneBtn').addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
+
+    // Populate Area dropdown & chips
+    const stAreaEl = document.getElementById('stArea');
+    stAreaEl.innerHTML = `<option value="">اختر المنطقة...</option>` + BASRA_AREAS.map(a => `<option value="${a}">${a}</option>`).join('');
+
+    let selectedDriverAreas = new Set();
+    const driverAreasChips = document.getElementById('driverAreasChips');
+    // Populate Basra universities for both Student and Driver forms
+    const stUniEl = document.getElementById('stUniversity');
+    stUniEl.innerHTML = `<option value="">اختر الجامعة أو الكلية...</option>` + BASRA_UNIVERSITIES.map(u => `<option value="${u}">${u}</option>`).join('');
+    const drUniEl = document.getElementById('drUniversity');
+    drUniEl.innerHTML = `<option value="الكل">جميع جامعات وكليات البصرة</option>` + BASRA_UNIVERSITIES.map(u => `<option value="${u}">${u}</option>`).join('');
+
+    let areaFilterText = '';
+    function renderDriverAreaChips() {
+      const q = areaFilterText.trim();
+      const filtered = q ? BASRA_AREAS.filter(a => a.includes(q)) : BASRA_AREAS;
+      driverAreasChips.innerHTML = filtered.length
+        ? filtered.map(a => `
+          <button type="button" data-area="${a}" class="area-chip ${selectedDriverAreas.has(a) ? 'active' : ''} px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 transition">
+            ${a}
+          </button>
+        `).join('')
+        : `<p class="text-xs text-slate-500 p-2">لا توجد منطقة مطابقة للبحث.</p>`;
+      driverAreasChips.querySelectorAll('.area-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const area = btn.dataset.area;
+          if (selectedDriverAreas.has(area)) selectedDriverAreas.delete(area);
+          else selectedDriverAreas.add(area);
+          btn.classList.toggle('active');
+        });
+      });
+    }
+    const driverAreaSearchEl = document.getElementById('driverAreaSearch');
+    if (driverAreaSearchEl) {
+      driverAreaSearchEl.addEventListener('input', () => {
+        areaFilterText = driverAreaSearchEl.value;
+        renderDriverAreaChips();
+      });
+    }
+    renderDriverAreaChips();
+
+    // ==================== OWNER-ONLY HIDDEN ADMIN ACCESS ====================
+    function promptAdminLogin() {
+      if (isAdminUnlocked) { switchView('admin'); return; }
+      openModal('دخول الإدارة (خاص بالمالك فقط)', `
+        <form id="adminPinForm" class="space-y-3">
+          <p class="text-xs text-slate-600">أدخل رمز الإدارة السري لفتح لوحة التحكم بكامل الصلاحيات.</p>
+          <input id="adminPinInput" type="password" inputmode="numeric" dir="ltr" placeholder="أدخل الرمز السري" class="w-full text-center tracking-widest px-4 py-3 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-base font-bold" autofocus />
+          <div id="adminPinErr" class="hidden text-xs font-bold text-rose-700">الرمز غير صحيح</div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold">دخول</button>
+        </form>
+      `);
+      document.getElementById('adminPinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('adminPinInput').value.trim();
+        if (val === appState.adminPin) {
+          isAdminUnlocked = true;
+          document.getElementById('adminNavTab').classList.remove('hidden');
+          document.getElementById('headerAdminBadge').classList.remove('hidden');
+          document.getElementById('headerAdminBadge').classList.add('flex');
+          closeModal();
+          switchView('admin');
+          showToast('تم فتح لوحة الإدارة الخاصة');
+        } else {
+          document.getElementById('adminPinErr').classList.remove('hidden');
+        }
+      });
+    }
+
+    document.getElementById('secretAdminLockBtn').addEventListener('click', promptAdminLogin);
+    // Also allow tapping brand logo 5 times quickly
+    let brandClicks = 0, brandClickTimer = null;
+    document.getElementById('brandSecretBtn').addEventListener('click', () => {
+      brandClicks++;
+      clearTimeout(brandClickTimer);
+      brandClickTimer = setTimeout(() => { brandClicks = 0; }, 1400);
+      if (brandClicks >= 5) { brandClicks = 0; promptAdminLogin(); }
+      else if (brandClicks === 1) { switchView('home'); }
+    });
+    // Also support keyboard shortcut Ctrl+Shift+A
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        promptAdminLogin();
+      }
+    });
+
+    document.getElementById('logoutAdminBtn').addEventListener('click', () => {
+      isAdminUnlocked = false;
+      document.getElementById('adminNavTab').classList.add('hidden');
+      document.getElementById('headerAdminBadge').classList.add('hidden');
+      document.getElementById('headerAdminBadge').classList.remove('flex');
+      switchView('home');
+      showToast('تم إغلاق لوحة الإدارة');
+    });
+
+    // ==================== NAVIGATION ====================
+    function switchView(name) {
+      if (name === 'admin' && !isAdminUnlocked) { promptAdminLogin(); return; }
+      document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
+      const target = document.getElementById('view-' + name);
+      if (target) target.classList.remove('hidden');
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
+      if (name === 'student-daily') renderStudentDaily();
+      if (name === 'driver-daily') renderDriverDaily();
+      if (name === 'chat') renderChat();
+      if (name === 'admin') renderAdmin();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(t => t.addEventListener('click', () => switchView(t.dataset.view)));
+    document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.go)));
+
+    document.getElementById('openEscrowBtn').addEventListener('click', () => {
+      openModal('آلية الضمان المالي (Escrow)', `
+        <ol class="space-y-2 pr-4 list-decimal text-xs sm:text-sm text-slate-700 leading-relaxed">
+          <li>يحوّل الطالب القسط الشهري إلى حساب المشغّل (<strong>ماستر كارد / زين كاش</strong>).</li>
+          <li>يُرسل فوراً <strong>وصل إلكتروني</strong> لرقم ولي الأمر بالمبلغ واسم الخط والشهر.</li>
+          <li>تستقطع الإدارة عمولتها، ثم يُحوَّل الصافي للسائق قبل الانطلاق.</li>
+          <li>يبقى رقم السائق مخفياً عن الطالب حتى تأكيد الدفع داخل المنصة.</li>
+        </ol>
+      `);
+    });
+
+    // ==================== AUTO-MATCHING ENGINE (By Driver Selected Areas!) ====================
+    function findBestDriverForStudent(student) {
+      const rejected = Array.isArray(student.rejectedDriverIds) ? student.rejectedDriverIds : [];
+      const candidates = appState.drivers.filter(d => {
+        if (!d.verified) return false;
+        if (rejected.includes(d.id)) return false;
+        const usedSeats = appState.students.filter(s => s.driverId === d.id && s.matchStatus !== 'unmatched').length;
+        if (usedSeats >= d.seatsTotal) return false;
+        const servesArea = Array.isArray(d.areas) && d.areas.includes(student.area);
+        if (!servesArea) return false;
+        const matchesUni = (d.university === 'الكل' || d.university === student.university);
+        if (!matchesUni) return false;
+        return true;
+      });
+      if (candidates.length === 0) return null;
+      // Prioritize exact line category match, then available seats
+      candidates.sort((a, b) => {
+        const aLine = a.lineCategory === student.lineType ? 1 : 0;
+        const bLine = b.lineCategory === student.lineType ? 1 : 0;
+        return bLine - aLine;
+      });
+      return candidates[0];
+    }
+
+    function autoMatchAllUnassigned() {
+      let count = 0;
+      appState.students.forEach(s => {
+        if (!s.driverId) {
+          const match = findBestDriverForStudent(s);
+          if (match) {
+            s.driverId = match.id;
+            s.matchStatus = 'pending_driver';
+            count++;
+          }
+        }
+      });
+      if (count > 0) saveState();
+      return count;
+    }
+
+    // ==================== VIEW 2: STUDENT REGISTRATION ====================
+    let stSchedule = 'صباحي';
+    let stLineType = 'عادي';
+    document.querySelectorAll('#scheduleGroup .choice-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stSchedule = btn.dataset.schedule;
+        document.querySelectorAll('#scheduleGroup .choice-pill').forEach(b => { b.classList.remove('active'); b.classList.add('bg-white'); });
+        btn.classList.add('active'); btn.classList.remove('bg-white');
+      });
+    });
+    document.querySelectorAll('#lineTypeGroup .line-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stLineType = btn.dataset.line;
+        document.querySelectorAll('#lineTypeGroup .line-card').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.getElementById('studentRegForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('studentFormError');
+      errBox.classList.add('hidden');
+      const fullName = document.getElementById('stFullName').value.trim();
+      const area = stAreaEl.value;
+      const university = document.getElementById('stUniversity').value;
+      const college = document.getElementById('stCollege').value.trim();
+      const department = document.getElementById('stDepartment').value.trim();
+      const studentPhone = document.getElementById('stPhone').value.replace(/\D/g, '');
+      const guardianPhone = document.getElementById('stGuardianPhone').value.replace(/\D/g, '');
+
+      const fail = (m) => { errBox.textContent = m; errBox.classList.remove('hidden'); };
+      if (fullName.length < 3) return fail('يرجى إدخال الاسم الكامل.');
+      if (!area) return fail('يرجى اختيار المنطقة السكنية.');
+      if (!university || !college || !department) return fail('يرجى إكمال الجامعة والكلية والقسم.');
+      if (!/^07\d{9}$/.test(studentPhone)) return fail('رقم الطالب يجب أن يبدأ بـ 07 ويتكون من 11 رقماً.');
+      if (!/^07\d{9}$/.test(guardianPhone)) return fail('رقم ولي الأمر إلزامي ويجب أن يبدأ بـ 07 ويتكون من 11 رقماً.');
+      if (studentPhone === guardianPhone) return fail('يرجى إدخال رقم مختلف لولي الأمر.');
+
+      const newStudent = {
+        id: 'stu-' + Date.now(),
+        fullName, area, university, college, department,
+        schedule: stSchedule,
+        lineType: stLineType,
+        studentPhone, guardianPhone,
+        driverId: null,
+        matchStatus: 'unmatched', // unmatched | pending_driver | approved
+        rejectedDriverIds: [],
+        pickupTime: stSchedule === 'مسائي' ? '02:00 م' : '07:20 ص',
+        monthlyFee: stLineType === 'VIP' ? 85000 : stLineType === 'بنات فقط' ? 70000 : 60000,
+        paymentMethod: 'زين كاش',
+        paymentStatus: 'unpaid',
+        receiptSent: false,
+        emergencyQuotaLeft: 3,
+        tripStatus: 'none',
+        followupSent: false,
+        delayCount: 0
+      };
+
+      // AUTOMATIC MATCHING by driver selected areas
+      const matchedDriver = findBestDriverForStudent(newStudent);
+      if (matchedDriver) {
+        newStudent.driverId = matchedDriver.id;
+        newStudent.matchStatus = 'pending_driver';
+      }
+
+      appState.students.unshift(newStudent);
+      selectedStudentId = newStudent.id;
+      saveState();
+
+      document.getElementById('studentSuccessHeader').innerHTML = matchedDriver
+        ? `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1.5"><p class="font-bold">⏳ تم الربط التلقائي مع السائق: ${matchedDriver.fullName} (${matchedDriver.vehicleType}) — بانتظار موافقة السائق لانضمامك إلى كروب الخط.</p><p class="text-amber-900">المناطق التي يمر بها السائق: <strong>${(matchedDriver.areas || []).join(' • ')}</strong></p></div>`
+        : `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">تم حفظ طلبك بنجاح — بانتظار توفر وتوثيق سائق يغطي منطقة «${area}» وسيتم الربط تلقائياً.</div>`;
+
+      document.getElementById('studentSummaryBox').innerHTML = `
+        <div>الطالب: <strong>${fullName}</strong></div>
+        <div>المنطقة: <strong>${area}</strong></div>
+        <div>الجامعة: <strong>${university}</strong></div>
+        <div>الدوام / الخط: <strong>${stSchedule} / ${stLineType}</strong></div>
+        <div>هاتف الطالب: <strong dir="ltr">${studentPhone}</strong></div>
+        <div>ولي الأمر: <strong dir="ltr" class="text-amber-800">${guardianPhone}</strong></div>
+      `;
+      document.getElementById('studentFormCard').classList.add('hidden');
+      document.getElementById('studentSuccessCard').classList.remove('hidden');
+      showToast(matchedDriver ? 'تم الربط التلقائي بالسائق!' : 'تم تسجيل الطالب بنجاح');
+    });
+
+    document.getElementById('addAnotherStudentBtn').addEventListener('click', () => {
+      document.getElementById('studentRegForm').reset();
+      document.getElementById('studentSuccessCard').classList.add('hidden');
+      document.getElementById('studentFormCard').classList.remove('hidden');
+    });
+
+    // ==================== VIEW 3: DRIVER REGISTRATION (With Driver Photo & Car Photos!) ====================
+    let tempDriverUploads = { photo: null, photoName: '', carPhotos: [], idImg: null, idName: '', regImg: null, regName: '' };
+
+    function readFileAsDataUrl(file, cb) {
+      const reader = new FileReader();
+      reader.onload = () => cb(reader.result);
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('drVehicleType').addEventListener('change', (e) => {
+      const vt = e.target.value;
+      const seatsEl = document.getElementById('drSeats');
+      if (vt === 'صالون') seatsEl.value = 4;
+      else if (vt === 'ستاركس') seatsEl.value = 11;
+      else if (vt === 'كوستر') seatsEl.value = 20;
+    });
+
+    document.getElementById('drPhotoFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      tempDriverUploads.photoName = file.name;
+      document.getElementById('drPhotoFileName').textContent = '✓ ' + file.name;
+      readFileAsDataUrl(file, (url) => {
+        tempDriverUploads.photo = url;
+        document.getElementById('drPhotoPreview').innerHTML = `<img src="${url}" alt="Driver" class="w-16 h-16 rounded-full object-cover border-2 border-emerald-400" />`;
+      });
+    });
+
+    document.getElementById('drCarPhotosFile').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      tempDriverUploads.carPhotos = [];
+      document.getElementById('drCarPhotosLabel').textContent = `✓ تم اختيار ${files.length} صورة`;
+      const prev = document.getElementById('drCarPhotosPreview');
+      prev.innerHTML = '';
+      files.forEach(file => {
+        readFileAsDataUrl(file, (url) => {
+          tempDriverUploads.carPhotos.push({ name: file.name, url });
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'Car';
+          img.className = 'w-14 h-14 rounded-lg object-cover border border-slate-300';
+          prev.appendChild(img);
+        });
+      });
+    });
+
+    document.getElementById('drIdFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      tempDriverUploads.idName = file.name;
+      document.getElementById('drIdFileName').textContent = '✓ ' + file.name;
+      readFileAsDataUrl(file, (url) => {
+        tempDriverUploads.idImg = url;
+        document.getElementById('drIdPreview').innerHTML = `<img src="${url}" alt="ID" class="h-14 rounded-lg object-cover border border-slate-300" />`;
+      });
+    });
+
+    document.getElementById('drRegFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      tempDriverUploads.regName = file.name;
+      document.getElementById('drRegFileName').textContent = '✓ ' + file.name;
+      readFileAsDataUrl(file, (url) => {
+        tempDriverUploads.regImg = url;
+        document.getElementById('drRegPreview').innerHTML = `<img src="${url}" alt="Registration" class="h-14 rounded-lg object-cover border border-slate-300" />`;
+      });
+    });
+
+    document.getElementById('driverRegForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('driverFormError');
+      errBox.classList.add('hidden');
+      const fullName = document.getElementById('drName').value.trim();
+      const phone = document.getElementById('drPhone').value.replace(/\D/g, '');
+      const vehicleType = document.getElementById('drVehicleType').value;
+      const carModel = document.getElementById('drCarModel').value.trim();
+      const seatsTotal = Math.max(1, parseInt(document.getElementById('drSeats').value, 10) || 4);
+      const university = document.getElementById('drUniversity').value;
+      const lineCategory = document.getElementById('drLineCategory').value;
+      const areas = Array.from(selectedDriverAreas);
+
+      const fail = (m) => { errBox.textContent = m; errBox.classList.remove('hidden'); };
+      if (fullName.length < 3) return fail('يرجى إدخال اسم السائق الكامل.');
+      if (!/^07\d{9}$/.test(phone)) return fail('رقم السائق يجب أن يبدأ بـ 07 ويتكون من 11 رقماً.');
+      if (!carModel) return fail('يرجى كتابة موديل ولون السيارة.');
+      if (areas.length === 0) return fail('يرجى اختيار منطقة واحدة على الأقل يغطيها السائق.');
+      if (!tempDriverUploads.photoName) return fail('يرجى رفع الصورة الشخصية للسائق.');
+      if (tempDriverUploads.carPhotos.length === 0) return fail('يرجى رفع صورة واحدة على الأقل للسيارة.');
+      if (!tempDriverUploads.idName || !tempDriverUploads.regName) return fail('يرجى رفع صورتي الهوية والسنوية.');
+
+      const id = 'drv-' + Date.now();
+      const newDrv = {
+        id, fullName, phone, vehicleType, carModel, seatsTotal, university, lineCategory,
+        areas,
+        verified: false,
+        photoName: tempDriverUploads.photoName,
+        carPhotoNames: tempDriverUploads.carPhotos.map(p => p.name),
+        idFile: tempDriverUploads.idName,
+        regFile: tempDriverUploads.regName,
+        monthlyRatings: { time: 5, clean: 5, behavior: 5 }
+      };
+      mediaStore[id] = {
+        photo: tempDriverUploads.photo,
+        carPhotos: [...tempDriverUploads.carPhotos],
+        idImg: tempDriverUploads.idImg,
+        regImg: tempDriverUploads.regImg
+      };
+
+      appState.drivers.unshift(newDrv);
+      selectedDriverId = id;
+      saveState();
+
+      document.getElementById('driverFormCard').classList.add('hidden');
+      document.getElementById('driverSuccessCard').classList.remove('hidden');
+      showToast('تم رفع صور السائق والسيارة وإرسال الطلب للإدارة');
+    });
+
+    document.getElementById('addAnotherDriverBtn').addEventListener('click', () => {
+      document.getElementById('driverRegForm').reset();
+      selectedDriverAreas.clear();
+      renderDriverAreaChips();
+      tempDriverUploads = { photo: null, photoName: '', carPhotos: [], idImg: null, idName: '', regImg: null, regName: '' };
+      ['drPhotoPreview', 'drCarPhotosPreview', 'drIdPreview', 'drRegPreview'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+      document.getElementById('drPhotoFileName').textContent = 'اضغط لرفع صورة السائق';
+      document.getElementById('drCarPhotosLabel').textContent = 'اضغط لاختيار صور السيارة';
+      document.getElementById('drIdFileName').textContent = 'اضغط لاختيار صورة';
+      document.getElementById('drRegFileName').textContent = 'اضغط لاختيار صورة';
+      document.getElementById('driverSuccessCard').classList.add('hidden');
+      document.getElementById('driverFormCard').classList.remove('hidden');
+    });
+
+    // ==================== VIEW 4: STUDENT DAILY ====================
+    function renderStudentDaily() {
+      const sel = document.getElementById('activeStudentSelect');
+      const body = document.getElementById('studentDailyBody');
+
+      if (appState.students.length === 0) {
+        sel.innerHTML = `<option>لا يوجد طلاب</option>`;
+        body.innerHTML = `
+          <div class="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
+            <i data-lucide="user-plus" class="w-10 h-10 mx-auto text-slate-300"></i>
+            <p class="text-sm font-extrabold text-slate-800">لا يوجد طلاب مسجّلون بعد</p>
+            <p class="text-xs text-slate-500">ابدأ بتسجيل طالب من الواجهة الثانية لتجربة الربط التلقائي، الخصوصية، وزر الطوارئ SOS.</p>
+            <button type="button" data-empty-go="student-reg" class="px-5 py-2.5 rounded-xl bg-sky-700 text-white text-xs font-bold">الذهاب لتسجيل الطالب</button>
+          </div>
+        `;
+        body.querySelector('[data-empty-go]').addEventListener('click', () => switchView('student-reg'));
+        lucide.createIcons();
+        return;
+      }
+
+      if (!selectedStudentId || !appState.students.some(s => s.id === selectedStudentId)) {
+        selectedStudentId = appState.students[0].id;
+      }
+      sel.innerHTML = appState.students.map(s => `<option value="${s.id}" ${s.id === selectedStudentId ? 'selected' : ''}>${s.fullName}</option>`).join('');
+      sel.onchange = () => { selectedStudentId = sel.value; renderStudentDaily(); };
+
+      const stu = appState.students.find(s => s.id === selectedStudentId);
+      const drv = appState.drivers.find(d => d.id === stu.driverId);
+      const media = drv ? mediaStore[drv.id] : null;
+      const phoneDisplay = drv
+        ? (stu.paymentStatus === 'paid'
+          ? `<span class="text-emerald-700 font-extrabold" dir="ltr">${drv.phone}</span>`
+          : `<span class="text-slate-500 font-bold" dir="ltr">${maskPhone(drv.phone)}</span> <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">مخفي حتى الدفع</span>`)
+        : '-';
+
+      const statusLabels = {
+        none: 'لم يُرسل تأكيد اليوم بعد',
+        student_boarded: 'بانتظار تأكيد السائق (وصل السائق وذهبت معه)',
+        student_missed: 'أبلغت: وصل ولم أركب السيارة',
+        driver_confirmed: 'تم تأكيد الرحلة بنجاح من الطرفين ✓',
+        forgot_approved: 'اختار السائق «نسيت الموافقة» — بدون أي غرامة أو تأخير ✓',
+        delayed: 'تم تسجيل تأخير تلقائي بسبب انتهاء المهلة'
+      };
+      const showFollowBtn = (stu.tripStatus === 'student_boarded' || stu.tripStatus === 'student_missed') && !stu.followupSent;
+
+      body.innerHTML = `
+        <div class="rounded-3xl bg-rose-600 text-white p-5 flex items-center justify-between gap-4 shadow-lg shadow-rose-900/20">
+          <div>
+            <p class="text-sm font-extrabold">زر الطوارئ المباشر (SOS)</p>
+            <p class="text-xs text-rose-100 mt-0.5">يفتح اتصالاً فورياً بالطوارئ الرسمية في العراق (911 / النجدة).</p>
+          </div>
+          <button id="sosTriggerBtn" type="button" class="sos-pulse shrink-0 w-16 h-16 rounded-full bg-white text-rose-700 font-extrabold text-base flex flex-col items-center justify-center">
+            <span>SOS</span><span class="text-[10px]">911</span>
+          </button>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+          ${!drv
+            ? `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">بانتظار توفر وتوثيق سائق يغطي منطقة «${stu.area}» ليتم الربط تلقائياً.</div>`
+            : `
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  ${media?.photo ? `<img src="${media.photo}" class="w-12 h-12 rounded-full object-cover border border-emerald-400" alt="Driver" />` : `<div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">${drv.fullName[0]}</div>`}
+                  <div>
+                    <p class="text-sm font-extrabold text-slate-900">${drv.fullName} ${drv.verified ? '<span class="text-emerald-600 text-xs">✓ موثّق</span>' : ''}</p>
+                    <p class="text-xs text-slate-500">${drv.vehicleType} • ${drv.carModel}</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${stu.matchStatus === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                    ${stu.matchStatus === 'approved' ? 'مقبول في كروب الخط ✓' : 'بانتظار موافقة السائق'}
+                  </span>
+                  <span class="px-3 py-1 rounded-full text-xs font-bold ${stu.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                    ${stu.paymentStatus === 'paid' ? 'مدفوع ومؤمّن ✓' : 'بانتظار الدفع'}
+                  </span>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <div>موعد الخروج: <strong>${stu.pickupTime}</strong></div>
+                <div>رقم السائق: ${phoneDisplay}</div>
+                <div>القسط: <strong>${formatIqd(stu.monthlyFee)}</strong></div>
+              </div>
+              <div class="rounded-2xl bg-sky-50/70 border border-sky-200 p-3 text-xs space-y-1.5">
+                <p class="font-extrabold text-sky-900 flex items-center gap-1.5"><i data-lucide="route" class="w-4 h-4"></i> المناطق التي يمر بها السائق (مسار الخط):</p>
+                <div class="flex flex-wrap gap-1.5">
+                  ${(drv.areas || []).map(a => `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${a === stu.area ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-sky-200'}">${a}${a === stu.area ? ' (منطقتك)' : ''}</span>`).join('')}
+                </div>
+              </div>
+              ${media?.carPhotos?.length ? `<div class="flex gap-2 overflow-x-auto no-scrollbar pt-1">${media.carPhotos.map(c => `<img src="${c.url}" class="h-16 w-24 rounded-xl object-cover border border-slate-200 shrink-0" alt="Car" />`).join('')}</div>` : ''}
+            `
+          }
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">التأكيد المزدوج للرحلة</h3>
+            <span class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">رصيد الطوارئ: ${stu.emergencyQuotaLeft}/3</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="stuBoardedBtn" type="button" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">وصل السائق وذهبت معه</button>
+            <button id="stuMissedBtn" type="button" class="py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">وصل ولم أركب السيارة</button>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>الحالة: <strong>${statusLabels[stu.tripStatus] || stu.tripStatus}</strong></span>
+            ${showFollowBtn ? '<button id="simFollowupBtn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-200 text-amber-950 text-[11px] font-bold">محاكاة مرور 5 دقائق (إشعار السائق)</button>' : ''}
+          </div>
+          <div class="text-[11px] text-slate-500">التأخيرات المسجّلة تلقائياً على الطالب: <strong class="text-rose-700">${stu.delayCount}</strong></div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">التقييم الشهري للسائق (1 إلى 5)</h3>
+          <div id="ratingCats" class="space-y-2 text-xs"></div>
+          <button id="saveRatingBtn" type="button" class="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">حفظ التقييم</button>
+        </div>
+      `;
+
+      document.getElementById('sosTriggerBtn').addEventListener('click', () => {
+        openModal('طوارئ مباشرة — SOS (العراق)', `
+          <div class="space-y-4 text-center">
+            <p class="text-sm font-extrabold text-rose-700">اتصال فوري برقم الطوارئ الرسمي في العراق (911 / النجدة)</p>
+            <div class="text-xs text-right bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+              <p>الطالب: <strong>${stu.fullName}</strong> (${stu.area})</p>
+              <p>السائق: <strong>${drv ? drv.fullName : 'غير محدد'}</strong></p>
+              <p>ولي الأمر: <strong dir="ltr">${stu.guardianPhone}</strong></p>
+            </div>
+            <a href="tel:911" class="block w-full py-3 rounded-2xl bg-rose-600 text-white font-extrabold text-sm">اتصال فوري بـ 911</a>
+          </div>
+        `);
+      });
+
+      document.getElementById('stuBoardedBtn').addEventListener('click', () => {
+        stu.tripStatus = 'student_boarded'; stu.followupSent = false; saveState(); renderStudentDaily(); showToast('أُرسل التأكيد للسائق');
+      });
+      document.getElementById('stuMissedBtn').addEventListener('click', () => {
+        stu.tripStatus = 'student_missed'; stu.followupSent = false; saveState(); renderStudentDaily(); showToast('أُرسل البلاغ للسائق');
+      });
+      const fb = document.getElementById('simFollowupBtn');
+      if (fb) fb.addEventListener('click', () => { stu.followupSent = true; saveState(); renderStudentDaily(); showToast('تم إرسال إشعار الـ 5 دقائق إلى شاشة السائق'); });
+
+      const rCats = [{ k: 'time', l: 'الالتزام بالوقت' }, { k: 'clean', l: 'نظافة السيارة' }, { k: 'behavior', l: 'الأسلوب والقيادة' }];
+      const rWrap = document.getElementById('ratingCats');
+      rWrap.innerHTML = rCats.map(c => `
+        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+          <span class="font-bold">${c.l}</span>
+          <div class="flex gap-1">${[1,2,3,4,5].map(n => `<button type="button" data-rk="${c.k}" data-rv="${n}" class="star-btn text-lg ${n <= pendingRating[c.k] ? 'text-amber-400' : 'text-slate-300'}">★</button>`).join('')}</div>
+        </div>
+      `).join('');
+      rWrap.querySelectorAll('.star-btn').forEach(b => b.addEventListener('click', () => { pendingRating[b.dataset.rk] = Number(b.dataset.rv); renderStudentDaily(); }));
+      document.getElementById('saveRatingBtn').addEventListener('click', () => {
+        if (drv) { drv.monthlyRatings = { ...pendingRating }; saveState(); }
+        showToast('تم حفظ التقييم الشهري');
+      });
+      lucide.createIcons();
+    }
+
+    // ==================== VIEW 5: DRIVER DAILY (AUTO DELAY COUNTDOWN!) ====================
+    function recordAutoDelay(studentId, reason) {
+      const s = appState.students.find(x => x.id === studentId);
+      if (!s) return;
+      s.tripStatus = 'delayed';
+      s.followupSent = false;
+      s.delayCount = (s.delayCount || 0) + 1;
+      appState.delays.unshift({
+        id: 'del-' + Date.now(),
+        studentId: s.id,
+        driverId: s.driverId,
+        date: new Date().toISOString().slice(0, 10),
+        reason,
+        penaltyIqd: appState.delayPenaltyIqd,
+        status: 'approved'
+      });
+      saveState();
+      showToast(`تم تسجيل تأخير تلقائي على ${s.fullName} — يحق لك المغادرة الآن`);
+      if (document.getElementById('view-driver-daily').classList.contains('hidden') === false) {
+        renderDriverDaily();
+      }
+    }
+
+    function ensureDriverTimer(stuId) {
+      if (!driverTimers[stuId]) {
+        driverTimers[stuId] = { seconds: 300, mode: 'base', intervalId: null, running: false };
+      }
+      return driverTimers[stuId];
+    }
+
+    function startAutoDelayTimer(stuId) {
+      const t = ensureDriverTimer(stuId);
+      clearInterval(t.intervalId);
+      if (t.seconds <= 0) { t.seconds = 300; t.mode = 'base'; }
+      t.running = true;
+      t.intervalId = setInterval(() => {
+        if (t.seconds > 0) {
+          t.seconds--;
+          const disp = document.getElementById('dt-disp-' + stuId);
+          if (disp) disp.textContent = fmtClock(t.seconds);
+        } else {
+          clearInterval(t.intervalId);
+          t.running = false;
+          recordAutoDelay(stuId, 'عدّ تلقائي: انتهت المهلة النظامية ولم يخرج الطالب');
+        }
+      }, 1000);
+      renderDriverDaily();
+      showToast('بدأ عدّ التأخير التلقائي (5 دقائق)');
+    }
+
+    function fmtClock(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function renderDriverDaily() {
+      const sel = document.getElementById('activeDriverSelect');
+      const alertsEl = document.getElementById('driverFollowupAlertBox');
+      const rosterEl = document.getElementById('driverRosterList');
+
+      if (appState.drivers.length === 0) {
+        sel.innerHTML = `<option>لا يوجد سواق</option>`;
+        alertsEl.innerHTML = '';
+        rosterEl.innerHTML = `
+          <div class="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
+            <i data-lucide="car-front" class="w-10 h-10 mx-auto text-slate-300"></i>
+            <p class="text-sm font-extrabold text-slate-800">لا يوجد سواق مسجّلون بعد</p>
+            <p class="text-xs text-slate-500">ابدأ بتسجيل سائق مع صوره والمناطق، ثم وثّقه من لوحة الإدارة الخاصة.</p>
+            <button type="button" data-empty-go="driver-reg" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">الذهاب لتسجيل السائق</button>
+          </div>
+        `;
+        rosterEl.querySelector('[data-empty-go]').addEventListener('click', () => switchView('driver-reg'));
+        lucide.createIcons();
+        return;
+      }
+
+      if (!selectedDriverId || !appState.drivers.some(d => d.id === selectedDriverId)) {
+        selectedDriverId = appState.drivers[0].id;
+      }
+      sel.innerHTML = appState.drivers.map(d => `<option value="${d.id}" ${d.id === selectedDriverId ? 'selected' : ''}>${d.fullName}</option>`).join('');
+      sel.onchange = () => { selectedDriverId = sel.value; renderDriverDaily(); };
+
+      const drv = appState.drivers.find(d => d.id === selectedDriverId);
+      const allMyStudents = appState.students.filter(s => s.driverId === drv.id);
+      const pendingRequests = allMyStudents.filter(s => s.matchStatus === 'pending_driver' || !s.matchStatus);
+      const myStudents = allMyStudents.filter(s => s.matchStatus === 'approved');
+
+      const alerts = myStudents.filter(s => s.followupSent && (s.tripStatus === 'student_boarded' || s.tripStatus === 'student_missed'));
+      const pendingHtml = pendingRequests.map(s => `
+        <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-300 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-extrabold text-sky-900">طلب ربط تلقائي جديد — بانتظار موافقتك</p>
+              <p class="text-sm font-extrabold text-slate-900 mt-0.5">${s.fullName}</p>
+              <p class="text-xs text-slate-600">${s.area} → ${s.university} (${s.schedule} / ${s.lineType})</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-white text-sky-800 border border-sky-200 text-[10px] font-bold">سينضم لكروب سيارتك بعد موافقتك</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-approve-match="${s.id}" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">موافقة وضمّه لكروب الخط ✓</button>
+            <button type="button" data-reject-match="${s.id}" class="py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">رفض (البحث عن سائق آخر)</button>
+          </div>
+        </div>
+      `).join('');
+
+      alertsEl.innerHTML = pendingHtml + alerts.map(s => `
+        <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-3">
+          <p class="text-xs font-extrabold text-amber-950">إشعار متابعة بعد 5 دقائق — ${s.fullName}</p>
+          <p class="text-sm font-bold text-amber-900">"لم توافق بعد، هل تأخر الطالب أم نسيت الموافقة؟"</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-forgot="${s.id}" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">نسيت الموافقة (بدون غرامة)</button>
+            <button type="button" data-late="${s.id}" class="py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">تأخر الطالب (تسجيل تعويض)</button>
+          </div>
+        </div>
+      `).join('');
+
+      alertsEl.querySelectorAll('[data-forgot]').forEach(b => b.addEventListener('click', () => {
+        const s = appState.students.find(x => x.id === b.dataset.forgot);
+        if (s) { s.tripStatus = 'forgot_approved'; s.followupSent = false; saveState(); renderDriverDaily(); showToast('اعتُمدت الرحلة بدون غرامة'); }
+      }));
+      alertsEl.querySelectorAll('[data-late]').forEach(b => b.addEventListener('click', () => recordAutoDelay(b.dataset.late, 'تأخر الطالب بعد إشعار المتابعة (5 دقائق)')));
+
+      alertsEl.querySelectorAll('[data-approve-match]').forEach(b => b.addEventListener('click', () => {
+        const s = appState.students.find(x => x.id === b.dataset.approveMatch);
+        if (!s) return;
+        s.matchStatus = 'approved';
+        sendChatMessage(drv.id, 'admin', 'نظام خط الجامعة', `تم انضمام الطالب/ة «${s.fullName}» (${s.area}) إلى كروب الخط بعد موافقة السائق ✓`);
+        saveState();
+        renderDriverDaily();
+        showToast(`تمت الموافقة وانضم ${s.fullName} إلى كروب الخط`);
+      }));
+
+      alertsEl.querySelectorAll('[data-reject-match]').forEach(b => b.addEventListener('click', () => {
+        const s = appState.students.find(x => x.id === b.dataset.rejectMatch);
+        if (!s) return;
+        s.rejectedDriverIds = Array.isArray(s.rejectedDriverIds) ? s.rejectedDriverIds : [];
+        s.rejectedDriverIds.push(drv.id);
+        s.driverId = null;
+        s.matchStatus = 'unmatched';
+        const nextDrv = findBestDriverForStudent(s);
+        if (nextDrv) {
+          s.driverId = nextDrv.id;
+          s.matchStatus = 'pending_driver';
+        }
+        saveState();
+        renderDriverDaily();
+        showToast(nextDrv ? `تم الرفض وإرسال الطلب تلقائياً لسائق آخر (${nextDrv.fullName})` : 'تم الرفض — بانتظار سائق آخر يغطي المنطقة');
+      }));
+
+      if (myStudents.length === 0) {
+        rosterEl.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">لا يوجد طلاب مرتبطون بهذا السائق بعد (${drv.verified ? 'سيتم الربط تلقائياً فور تسجيل طالب في: ' + drv.areas.join('، ') : 'بانتظار توثيق الإدارة أولاً'}).</div>`;
+        return;
+      }
+
+      rosterEl.innerHTML = myStudents.map(s => {
+        const t = ensureDriverTimer(s.id);
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-sm font-extrabold text-slate-900">${s.fullName}</p>
+                <p class="text-xs text-slate-500">${s.area} → ${s.university} • موعد الخروج: <strong>${s.pickupTime}</strong></p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${s.paymentStatus === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                ${s.paymentStatus === 'paid' ? 'مدفوع ✓' : 'بانتظار الدفع'}
+              </span>
+            </div>
+
+            <!-- Auto Delay Countdown Box -->
+            <div class="rounded-2xl bg-slate-900 text-white p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] text-emerald-300 font-bold">${t.mode === 'emergency' ? 'مهلة طوارئ (10 دقائق)' : 'عدّ التأخير التلقائي (5 دقائق)'}</p>
+                <p id="dt-disp-${s.id}" dir="ltr" class="text-2xl font-extrabold tracking-widest mt-0.5">${fmtClock(t.seconds)}</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-start-dt="${s.id}" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-[11px] font-extrabold">${t.running ? 'جاري العد...' : 'وصلت • ابدأ العد التلقائي'}</button>
+                <button type="button" data-emerg-dt="${s.id}" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-bold">طوارئ +10 د (${s.emergencyQuotaLeft})</button>
+                <button type="button" data-fast-dt="${s.id}" class="px-3 py-1.5 rounded-xl bg-rose-500 text-white text-[11px] font-bold">محاكاة انتهاء الوقت</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>التأخيرات المسجّلة تلقائياً: <strong class="text-rose-700">${s.delayCount}</strong></span>
+              <button type="button" data-confirm-dt="${s.id}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">تأكيد ركوب الطالب ✓ (إيقاف العد)</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      rosterEl.querySelectorAll('[data-start-dt]').forEach(b => b.addEventListener('click', () => startAutoDelayTimer(b.dataset.startDt)));
+      rosterEl.querySelectorAll('[data-emerg-dt]').forEach(b => b.addEventListener('click', () => {
+        const s = appState.students.find(x => x.id === b.dataset.emergDt);
+        if (!s || s.emergencyQuotaLeft <= 0) return showToast('انتهى رصيد الطوارئ الشهري (3/3)');
+        s.emergencyQuotaLeft--;
+        const t = ensureDriverTimer(s.id);
+        t.mode = 'emergency';
+        t.seconds = 600;
+        saveState();
+        startAutoDelayTimer(s.id);
+      }));
+      rosterEl.querySelectorAll('[data-fast-dt]').forEach(b => b.addEventListener('click', () => {
+        const t = ensureDriverTimer(b.dataset.fastDt);
+        clearInterval(t.intervalId);
+        t.seconds = 0; t.running = false;
+        recordAutoDelay(b.dataset.fastDt, 'عدّ تلقائي: انتهت المهلة النظامية ولم يخرج الطالب');
+      }));
+      rosterEl.querySelectorAll('[data-confirm-dt]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.confirmDt;
+        const t = ensureDriverTimer(id);
+        clearInterval(t.intervalId);
+        t.seconds = 300; t.mode = 'base'; t.running = false;
+        const s = appState.students.find(x => x.id === id);
+        if (s) { s.tripStatus = 'driver_confirmed'; s.followupSent = false; saveState(); }
+        renderDriverDaily();
+        showToast('تم تأكيد الركوب وإيقاف العد');
+      }));
+      lucide.createIcons();
+    }
+
+    // ==================== VIEW 5.5: LINE GROUP CHAT ====================
+    let activeChatRoomId = null;
+
+    function formatTimeNow() {
+      const d = new Date();
+      const h = d.getHours();
+      const m = String(d.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? 'م' : 'ص';
+      const h12 = h % 12 || 12;
+      return `${h12}:${m} ${ampm}`;
+    }
+
+    function sendChatMessage(driverId, senderRole, senderName, text) {
+      const clean = (text || '').trim();
+      if (!driverId || !clean) return;
+      appState.messages.push({
+        id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        driverId,
+        senderRole, // driver | student | admin
+        senderName,
+        text: clean,
+        time: formatTimeNow(),
+        createdAt: new Date().toISOString()
+      });
+      saveState();
+    }
+
+    function renderMessagesHtml(msgs, allowDelete = false) {
+      if (!msgs.length) {
+        return `<div class="text-center py-10 text-xs text-slate-400">لا توجد رسائل في هذه الغرفة بعد. ابدأ المحادثة بالأسفل.</div>`;
+      }
+      return msgs.map(m => {
+        const isDriver = m.senderRole === 'driver';
+        const isAdmin = m.senderRole === 'admin';
+        const wrapCls = isAdmin
+          ? 'bg-slate-900 text-emerald-200 border border-slate-800 mx-auto max-w-[92%]'
+          : isDriver
+            ? 'bg-emerald-50 border border-emerald-200 text-slate-900 ml-auto max-w-[85%]'
+            : 'bg-white border border-slate-200 text-slate-900 mr-auto max-w-[85%]';
+        const badge = isAdmin
+          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 text-[10px] font-extrabold">الإدارة</span>'
+          : isDriver
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">سائق</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">طالب</span>';
+        return `
+          <div class="rounded-2xl px-3.5 py-2.5 text-xs ${wrapCls}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-1.5 font-extrabold">${badge}<span>${m.senderName}</span></div>
+              <div class="flex items-center gap-2 text-[10px] opacity-70">
+                <span>${m.time}</span>
+                ${allowDelete ? `<button type="button" data-del-msg="${m.id}" class="text-rose-500 hover:text-rose-700 font-bold">حذف</button>` : ''}
+              </div>
+            </div>
+            <p class="leading-relaxed whitespace-pre-wrap">${esc(m.text)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChat() {
+      const roomSel = document.getElementById('chatRoomSelect');
+      const senderSel = document.getElementById('chatSenderSelect');
+      const partInfo = document.getElementById('chatParticipantsInfo');
+      const feed = document.getElementById('chatMessagesList');
+
+      if (appState.drivers.length === 0) {
+        roomSel.innerHTML = '<option>لا توجد خطوط</option>';
+        senderSel.innerHTML = '<option>-</option>';
+        partInfo.textContent = 'المشاركون: 0';
+        feed.innerHTML = `<div class="text-center py-10 text-xs text-slate-500 space-y-2"><p class="font-bold text-slate-700">لا توجد غرف محادثة بعد.</p><p>سجّل سائقاً ثم اربط به طلاباً لتفتح غرفة المحادثة الخاصة بسيارته تلقائياً.</p></div>`;
+        return;
+      }
+
+      if (!activeChatRoomId || !appState.drivers.some(d => d.id === activeChatRoomId)) {
+        activeChatRoomId = appState.drivers[0].id;
+      }
+
+      roomSel.innerHTML = appState.drivers.map(d => {
+        const count = appState.students.filter(s => s.driverId === d.id && s.matchStatus === 'approved').length;
+        return `<option value="${d.id}" ${d.id === activeChatRoomId ? 'selected' : ''}>خط: ${d.fullName} (${count} طلاب)</option>`;
+      }).join('');
+      roomSel.onchange = () => { activeChatRoomId = roomSel.value; renderChat(); };
+
+      const drv = appState.drivers.find(d => d.id === activeChatRoomId);
+      const riders = appState.students.filter(s => s.driverId === drv.id && s.matchStatus === 'approved');
+      partInfo.textContent = `السائق: ${drv.fullName} • الركاب (${riders.length}): ${riders.length ? riders.map(r => r.fullName).join('، ') : 'لا يوجد ركاب بعد'}`;
+
+      const prevSender = senderSel.value;
+      const senderOptions = [{ val: `driver:${drv.id}`, label: `السائق: ${drv.fullName}` }]
+        .concat(riders.map(r => ({ val: `student:${r.id}`, label: `طالب: ${r.fullName}` })));
+      senderSel.innerHTML = senderOptions.map(o => `<option value="${o.val}" ${o.val === prevSender ? 'selected' : ''}>${o.label}</option>`).join('');
+
+      const roomMsgs = appState.messages.filter(m => m.driverId === drv.id);
+      feed.innerHTML = renderMessagesHtml(roomMsgs, false);
+      feed.scrollTop = feed.scrollHeight;
+      lucide.createIcons();
+    }
+
+    function sendFromChatForm(textOverride) {
+      if (!activeChatRoomId || appState.drivers.length === 0) return showToast('سجّل خطاً أولاً');
+      const input = document.getElementById('chatMessageInput');
+      const text = textOverride !== undefined ? textOverride : input.value;
+      if (!text.trim()) return;
+      const senderVal = document.getElementById('chatSenderSelect').value;
+      const [role, id] = senderVal.split(':');
+      let senderName = 'مستخدم';
+      if (role === 'driver') {
+        const d = appState.drivers.find(x => x.id === id);
+        senderName = d ? d.fullName : 'السائق';
+      } else {
+        const s = appState.students.find(x => x.id === id);
+        senderName = s ? s.fullName : 'طالب';
+      }
+      sendChatMessage(activeChatRoomId, role, senderName, text);
+      if (textOverride === undefined) input.value = '';
+      renderChat();
+    }
+
+    document.getElementById('chatSendForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendFromChatForm();
+    });
+
+    document.querySelectorAll('[data-quick-msg]').forEach(btn => {
+      btn.addEventListener('click', () => sendFromChatForm(btn.dataset.quickMsg));
+    });
+
+    // ==================== VIEW 6: OWNER ADMIN DASHBOARD ====================
+    document.querySelectorAll('.admin-tab').forEach(t => t.addEventListener('click', () => {
+      activeAdminTab = t.dataset.adminTab;
+      document.querySelectorAll('.admin-tab').forEach(x => x.classList.toggle('active', x === t));
+      renderAdmin();
+    }));
+
+    document.getElementById('runAutoMatchAllBtn').addEventListener('click', () => {
+      const c = autoMatchAllUnassigned();
+      renderAdmin();
+      showToast(c > 0 ? `تم ربط ${c} طالب تلقائياً` : 'لا يوجد تطابقات جديدة حالياً');
+    });
+
+    let receiptsPage = 1;
+    const RECEIPTS_PER_PAGE = 25;
+    let receiptsSearch = '';
+    let receiptsVehicleFilter = 'الكل';
+    let receiptsStatusFilter = 'الكل';
+
+    document.getElementById('clearAllDataBtn').addEventListener('click', () => {
+      Object.values(driverTimers).forEach(t => clearInterval(t.intervalId));
+      Object.keys(driverTimers).forEach(k => delete driverTimers[k]);
+      appState = createEmptyState();
+      selectedStudentId = null; selectedDriverId = null; activeChatRoomId = null;
+      receiptsPage = 1;
+      saveState();
+      renderAdmin();
+      showToast('تم تصفير كل البيانات');
+    });
+
+    function computeFinanceTotals() {
+      const drvMap = new Map(appState.drivers.map(d => [d.id, d]));
+      let totalCollected = 0, totalComm = 0, totalDriverNet = 0;
+      let sedan = { count: 0, collected: 0, comm: 0 };
+      let starex = { count: 0, collected: 0, comm: 0 };
+      let other = { count: 0, collected: 0, comm: 0 };
+
+      appState.students.forEach(s => {
+        if (s.paymentStatus !== 'paid') return;
+        const d = drvMap.get(s.driverId);
+        const vt = d ? d.vehicleType : 'صالون';
+        const pct = getCommissionPercent(vt);
+        const fee = Number(s.monthlyFee) || 0;
+        const comm = Math.round(fee * (pct / 100));
+        totalCollected += fee;
+        totalComm += comm;
+        totalDriverNet += (fee - comm);
+        if (vt === 'صالون') { sedan.count++; sedan.collected += fee; sedan.comm += comm; }
+        else if (vt === 'ستاركس') { starex.count++; starex.collected += fee; starex.comm += comm; }
+        else { other.count++; other.collected += fee; other.comm += comm; }
+      });
+
+      const totalComp = appState.delays.filter(d => d.status === 'approved').reduce((a, d) => a + (Number(d.penaltyIqd) || 0), 0);
+      return { drvMap, totalCollected, totalComm, totalDriverNet, sedan, starex, other, totalComp };
+    }
+
+    function renderAdmin() {
+      const fin = computeFinanceTotals();
+      const matchedCount = appState.students.filter(s => s.driverId).length;
+      document.getElementById('adminKpis').innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-[11px] text-slate-500 font-bold">الطلاب (مربوط)</p><p class="text-xl font-extrabold mt-1">${appState.students.length} <span class="text-xs text-emerald-700">(${matchedCount})</span></p></div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-[11px] text-slate-500 font-bold">السواق الموثّقون</p><p class="text-xl font-extrabold text-emerald-700 mt-1">${appState.drivers.filter(d => d.verified).length} / ${appState.drivers.length}</p></div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-[11px] text-slate-500 font-bold">الربح الصافي (العمولة)</p><p class="text-xl font-extrabold text-sky-700 mt-1">${formatIqd(fin.totalComm)}</p></div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-[11px] text-slate-500 font-bold">إجمالي الدفع المستلم</p><p class="text-xl font-extrabold text-slate-900 mt-1">${formatIqd(fin.totalCollected)}</p></div>
+      `;
+
+      const box = document.getElementById('adminTabContent');
+
+      if (activeAdminTab === 'drivers') {
+        if (appState.drivers.length === 0) {
+          box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">لا يوجد طلبات سواق بعد. سجّل سائقاً من واجهة تسجيل السائق ليظهر هنا مع صوره.</div>`;
+          return;
+        }
+        box.innerHTML = appState.drivers.slice(0, 40).map(d => {
+          const m = mediaStore[d.id];
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  ${m?.photo ? `<img src="${m.photo}" class="w-12 h-12 rounded-full object-cover border border-slate-300" alt="Driver" />` : `<div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center font-bold">${d.fullName[0]}</div>`}
+                  <div>
+                    <p class="text-sm font-extrabold">${d.fullName} <span class="text-[10px] px-2 py-0.5 rounded-full ${d.verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${d.verified ? 'موثّق ✓' : 'قيد المراجعة'}</span></p>
+                    <p class="text-xs text-slate-500">${d.vehicleType} (${d.carModel}) • ${d.seatsTotal} مقاعد • المناطق: <strong>${(d.areas || []).join('، ')}</strong></p>
+                  </div>
+                </div>
+                <button type="button" data-verify-drv="${d.id}" class="px-4 py-2 rounded-xl text-xs font-bold ${d.verified ? 'bg-slate-100 text-slate-700' : 'bg-emerald-600 text-white'}">
+                  ${d.verified ? 'إيقاف التوثيق' : 'توثيق + ربط تلقائي ✓'}
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${m?.carPhotos?.map(c => `<img src="${c.url}" class="h-16 w-24 rounded-xl object-cover border border-slate-200" title="صورة السيارة" alt="Car" />`).join('') || ''}
+                ${m?.idImg ? `<img src="${m.idImg}" class="h-16 rounded-xl object-cover border border-sky-300" title="الهوية الشخصية" alt="ID" />` : `<span class="text-[11px] bg-slate-100 px-2 py-1 rounded">هوية: ${d.idFile}</span>`}
+                ${m?.regImg ? `<img src="${m.regImg}" class="h-16 rounded-xl object-cover border border-amber-300" title="سنوية السيارة" alt="Reg" />` : `<span class="text-[11px] bg-slate-100 px-2 py-1 rounded">سنوية: ${d.regFile}</span>`}
+              </div>
+            </div>
+          `;
+        }).join('');
+        box.querySelectorAll('[data-verify-drv]').forEach(b => b.addEventListener('click', () => {
+          const d = appState.drivers.find(x => x.id === b.dataset.verifyDrv);
+          if (!d) return;
+          d.verified = !d.verified;
+          let matchedCount = 0;
+          if (d.verified) matchedCount = autoMatchAllUnassigned();
+          saveState();
+          renderAdmin();
+          showToast(d.verified ? `تم التوثيق ${matchedCount > 0 ? 'وربط ' + matchedCount + ' طالب تلقائياً!' : ''}` : 'تم إيقاف التوثيق');
+        }));
+      }
+
+      else if (activeAdminTab === 'matching') {
+        if (appState.students.length === 0) {
+          box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">لا يوجد طلاب مسجّلون بعد.</div>`;
+          return;
+        }
+        box.innerHTML = appState.students.slice(0, 50).map(s => {
+          const d = appState.drivers.find(x => x.id === s.driverId);
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <p class="text-sm font-extrabold">${s.fullName}</p>
+                <p class="text-slate-500">${s.area} → ${s.university} (${s.schedule} / ${s.lineType})</p>
+              </div>
+              <span class="px-3 py-1 rounded-full font-bold ${d ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                ${d ? (s.matchStatus === 'approved' ? 'مقبول ✓ مع: ' + d.fullName : 'بانتظار موافقة السائق: ' + d.fullName) : 'بانتظار سائق موثّق يغطي ' + s.area}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      else if (activeAdminTab === 'receipts') {
+        const drvMap = fin.drvMap;
+        let filtered = appState.students.filter(s => {
+          const d = drvMap.get(s.driverId);
+          const vt = d ? d.vehicleType : 'غير مرتبط';
+          if (receiptsVehicleFilter !== 'الكل' && vt !== receiptsVehicleFilter) return false;
+          if (receiptsStatusFilter !== 'الكل' && s.paymentStatus !== receiptsStatusFilter) return false;
+          if (receiptsSearch.trim()) {
+            const q = receiptsSearch.trim();
+            const hit = (s.fullName || '').includes(q) || (s.receiptNo || '').includes(q) || (s.guardianPhone || '').includes(q) || (d?.fullName || '').includes(q) || (s.area || '').includes(q);
+            if (!hit) return false;
+          }
+          return true;
+        });
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / RECEIPTS_PER_PAGE));
+        if (receiptsPage > totalPages) receiptsPage = totalPages;
+        const startIdx = (receiptsPage - 1) * RECEIPTS_PER_PAGE;
+        const pageRows = filtered.slice(startIdx, startIdx + RECEIPTS_PER_PAGE);
+
+        box.innerHTML = `
+          <!-- Profit Breakdown by Vehicle Type -->
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5">
+              <p class="font-bold text-sky-900">ربح الصالون (${appState.commissionSedanPercent}%)</p>
+              <p class="text-base font-extrabold text-sky-950 mt-1">${formatIqd(fin.sedan.comm)}</p>
+              <p class="text-[11px] text-sky-800">${fin.sedan.count} وصل • تحصيل ${formatIqd(fin.sedan.collected)}</p>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5">
+              <p class="font-bold text-emerald-900">ربح الستاركس (${appState.commissionStarexPercent}% • 11 راكب)</p>
+              <p class="text-base font-extrabold text-emerald-950 mt-1">${formatIqd(fin.starex.comm)}</p>
+              <p class="text-[11px] text-emerald-800">${fin.starex.count} وصل • تحصيل ${formatIqd(fin.starex.collected)}</p>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
+              <p class="font-bold text-amber-900">ربح الكوستر / أخرى (${appState.commissionOtherPercent}%)</p>
+              <p class="text-base font-extrabold text-amber-950 mt-1">${formatIqd(fin.other.comm)}</p>
+              <p class="text-[11px] text-amber-800">${fin.other.count} وصل • تحصيل ${formatIqd(fin.other.collected)}</p>
+            </div>
+            <div class="bg-slate-900 text-white rounded-2xl p-3.5">
+              <p class="font-bold text-emerald-300">الصافي المحوّل للسواق</p>
+              <p class="text-base font-extrabold mt-1">${formatIqd(fin.totalDriverNet)}</p>
+              <p class="text-[11px] text-slate-300">تعويضات التأخير: ${formatIqd(fin.totalComp)}</p>
+            </div>
+          </div>
+
+          <!-- Search & Filter Bar -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center gap-2 text-xs">
+            <input id="receiptsSearchInput" type="text" value="${esc(receiptsSearch)}" placeholder="بحث باسم الطالب أو رقم الوصل أو ولي الأمر أو المنطقة..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 outline-none focus:border-emerald-600" />
+            <select id="receiptsVehicleSel" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+              ${['الكل', 'صالون', 'ستاركس', 'كوستر'].map(v => `<option value="${v}" ${v === receiptsVehicleFilter ? 'selected' : ''}>المركبة: ${v}</option>`).join('')}
+            </select>
+            <select id="receiptsStatusSel" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+              <option value="الكل" ${receiptsStatusFilter === 'الكل' ? 'selected' : ''}>الحالة: الكل</option>
+              <option value="paid" ${receiptsStatusFilter === 'paid' ? 'selected' : ''}>مدفوع ✓</option>
+              <option value="unpaid" ${receiptsStatusFilter === 'unpaid' ? 'selected' : ''}>غير مدفوع</option>
+            </select>
+            <button id="exportReceiptsCsvBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold">تصدير CSV</button>
+          </div>
+
+          <!-- Paginated Receipts Ledger Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
+                  <tr>
+                    <th class="p-3 whitespace-nowrap">رقم الوصل</th>
+                    <th class="p-3 whitespace-nowrap">الطالب</th>
+                    <th class="p-3 whitespace-nowrap">السائق / السيارة</th>
+                    <th class="p-3 whitespace-nowrap">القسط</th>
+                    <th class="p-3 whitespace-nowrap">العمولة</th>
+                    <th class="p-3 whitespace-nowrap">ربحك الصافي</th>
+                    <th class="p-3 whitespace-nowrap">صافي السائق</th>
+                    <th class="p-3 whitespace-nowrap">الحالة / إجراء</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${pageRows.length === 0 ? `<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد سجلات مطابقة.</td></tr>` : pageRows.map(s => {
+                    const d = drvMap.get(s.driverId);
+                    const vt = d ? d.vehicleType : '-';
+                    const pct = d ? getCommissionPercent(vt) : 0;
+                    const fee = Number(s.monthlyFee) || 0;
+                    const comm = Math.round(fee * (pct / 100));
+                    const net = fee - comm;
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="p-3 font-bold text-slate-700 whitespace-nowrap" dir="ltr">${s.receiptNo || '—'}</td>
+                        <td class="p-3 whitespace-nowrap"><strong>${s.fullName}</strong><br><span class="text-[10px] text-slate-500">${s.area} • ولي الأمر: <span dir="ltr">${s.guardianPhone}</span></span></td>
+                        <td class="p-3 whitespace-nowrap">${d ? d.fullName : 'غير مرتبط'}<br><span class="text-[10px] text-slate-500">${vt}</span></td>
+                        <td class="p-3 font-bold whitespace-nowrap">${formatIqd(fee)}</td>
+                        <td class="p-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 font-bold">${pct}%</span></td>
+                        <td class="p-3 font-extrabold text-emerald-700 whitespace-nowrap">${s.paymentStatus === 'paid' ? formatIqd(comm) : '—'}</td>
+                        <td class="p-3 font-bold text-slate-700 whitespace-nowrap">${s.paymentStatus === 'paid' ? formatIqd(net) : '—'}</td>
+                        <td class="p-3 whitespace-nowrap">
+                          ${s.paymentStatus === 'paid'
+                            ? `<button type="button" data-rec-s="${s.id}" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">عرض الوصل</button>`
+                            : `<button type="button" data-pay-s="${s.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">تأكيد دفع</button>`}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs">
+              <span>عرض ${pageRows.length} من أصل <strong>${filtered.length}</strong> سجل (صفحة ${receiptsPage} من ${totalPages})</span>
+              <div class="flex gap-1.5">
+                <button id="recPrevBtn" type="button" ${receiptsPage <= 1 ? 'disabled' : ''} class="px-3 py-1 rounded-lg border border-slate-300 bg-white font-bold disabled:opacity-40">السابق</button>
+                <button id="recNextBtn" type="button" ${receiptsPage >= totalPages ? 'disabled' : ''} class="px-3 py-1 rounded-lg border border-slate-300 bg-white font-bold disabled:opacity-40">التالي</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('receiptsSearchInput').addEventListener('input', (e) => { receiptsSearch = e.target.value; receiptsPage = 1; renderAdmin(); });
+        document.getElementById('receiptsVehicleSel').addEventListener('change', (e) => { receiptsVehicleFilter = e.target.value; receiptsPage = 1; renderAdmin(); });
+        document.getElementById('receiptsStatusSel').addEventListener('change', (e) => { receiptsStatusFilter = e.target.value; receiptsPage = 1; renderAdmin(); });
+        document.getElementById('recPrevBtn').addEventListener('click', () => { if (receiptsPage > 1) { receiptsPage--; renderAdmin(); } });
+        document.getElementById('recNextBtn').addEventListener('click', () => { if (receiptsPage < totalPages) { receiptsPage++; renderAdmin(); } });
+        document.getElementById('exportReceiptsCsvBtn').addEventListener('click', () => {
+          const rows = [['رقم الوصل','الطالب','المنطقة','ولي الأمر','السائق','السيارة','القسط','العمولة %','الربح الصافي','صافي السائق','طريقة الدفع','الحالة']];
+          filtered.forEach(s => {
+            const d = drvMap.get(s.driverId);
+            const vt = d ? d.vehicleType : '-';
+            const pct = d ? getCommissionPercent(vt) : 0;
+            const fee = Number(s.monthlyFee) || 0;
+            const comm = s.paymentStatus === 'paid' ? Math.round(fee * (pct / 100)) : 0;
+            rows.push([s.receiptNo || '', s.fullName, s.area, s.guardianPhone, d?.fullName || '', vt, fee, pct, comm, s.paymentStatus === 'paid' ? fee - comm : 0, s.paymentMethod, s.paymentStatus === 'paid' ? 'مدفوع' : 'غير مدفوع']);
+          });
+          const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = 'khat_aljamia_receipts.csv'; a.click();
+          URL.revokeObjectURL(url);
+          showToast('تم تصدير ملف الوصولات والأرباح CSV');
+        });
+        box.querySelectorAll('[data-pay-s]').forEach(b => b.addEventListener('click', () => {
+          const s = appState.students.find(x => x.id === b.dataset.payS);
+          if (s) {
+            s.paymentStatus = 'paid';
+            s.receiptSent = true;
+            s.receiptNo = s.receiptNo || ('REC-2026-' + (1000 + Math.floor(Math.random() * 8999)));
+            saveState(); renderAdmin(); showReceiptModal(s);
+          }
+        }));
+        box.querySelectorAll('[data-rec-s]').forEach(b => b.addEventListener('click', () => {
+          const s = appState.students.find(x => x.id === b.dataset.recS);
+          if (s) showReceiptModal(s);
+        }));
+      }
+
+      else if (activeAdminTab === 'finance_legacy') {
+        if (appState.students.length === 0) {
+          box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">لا توجد معاملات مالية بعد.</div>`;
+          return;
+        }
+        box.innerHTML = appState.students.map(s => {
+          const drv = appState.drivers.find(x => x.id === s.driverId);
+          const fee = Number(s.monthlyFee) || 0;
+          const commPct = drv ? getCommissionPercent(drv.vehicleType) : 10;
+      const comm = Math.round(fee * (commPct / 100));
+          const net = fee - comm;
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
+              <div class="flex flex-wrap justify-between gap-2">
+                <p class="text-sm font-extrabold">${s.fullName} — <span class="text-slate-500 font-normal">${drv ? drv.fullName : 'بدون سائق'}</span></p>
+                <span class="px-2.5 py-0.5 rounded-full font-bold ${s.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${s.paymentStatus === 'paid' ? 'مدفوع ✓' : 'غير مدفوع'}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <div>القسط: <strong>${formatIqd(fee)}</strong></div>
+                <div>عمولتك: <strong class="text-sky-700">${formatIqd(comm)}</strong></div>
+                <div>صافي السائق: <strong class="text-emerald-700">${formatIqd(net)}</strong></div>
+              </div>
+              ${s.paymentStatus !== 'paid'
+                ? `<button type="button" data-pay-s="${s.id}" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">تأكيد الدفع + خصم العمولة + إرسال وصل ولي الأمر</button>`
+                : `<button type="button" data-rec-s="${s.id}" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">عرض وصل ولي الأمر</button>`}
+            </div>
+          `;
+        }).join('');
+        box.querySelectorAll('[data-pay-s]').forEach(b => b.addEventListener('click', () => {
+          const s = appState.students.find(x => x.id === b.dataset.payS);
+          if (s) { s.paymentStatus = 'paid'; s.receiptSent = true; saveState(); renderAdmin(); showReceiptModal(s); }
+        }));
+        box.querySelectorAll('[data-rec-s]').forEach(b => b.addEventListener('click', () => {
+          const s = appState.students.find(x => x.id === b.dataset.recS);
+          if (s) showReceiptModal(s);
+        }));
+      }
+
+      else if (activeAdminTab === 'delays') {
+        if (appState.delays.length === 0) {
+          box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">لا توجد تأخيرات مسجّلة.</div>`;
+          return;
+        }
+        box.innerHTML = appState.delays.slice(0, 50).map(del => {
+          const s = appState.students.find(x => x.id === del.studentId);
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <p class="font-extrabold text-sm">${s?.fullName || 'طالب'} — <span class="text-rose-700">${formatIqd(del.penaltyIqd)}</span></p>
+                <p class="text-slate-500">${del.date} • ${del.reason}</p>
+              </div>
+              <button type="button" data-td="${del.id}" class="px-3 py-1.5 rounded-xl font-bold ${del.status === 'approved' ? 'bg-slate-100 text-slate-700' : 'bg-rose-600 text-white'}">${del.status === 'approved' ? 'إعفاء / إلغاء' : 'إعادة اعتماد'}</button>
+            </div>
+          `;
+        }).join('');
+        box.querySelectorAll('[data-td]').forEach(b => b.addEventListener('click', () => {
+          const d = appState.delays.find(x => x.id === b.dataset.td);
+          if (d) { d.status = d.status === 'approved' ? 'waived' : 'approved'; saveState(); renderAdmin(); }
+        }));
+      }
+
+      else if (activeAdminTab === 'chats') {
+        if (appState.drivers.length === 0) {
+          box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">لا توجد غرف محادثة للمراقبة بعد.</div>`;
+          return;
+        }
+        box.innerHTML = appState.drivers.map(d => {
+          const riders = appState.students.filter(s => s.driverId === d.id && s.matchStatus === 'approved');
+          const msgs = appState.messages.filter(m => m.driverId === d.id);
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <p class="font-extrabold text-slate-900">غرفة خط: ${d.fullName} (${d.vehicleType})</p>
+                  <p class="text-slate-500">الركاب (${riders.length}): ${riders.length ? riders.map(r => r.fullName).join('، ') : 'لا يوجد طلاب بعد'}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-slate-900 text-emerald-300 text-[10px] font-bold">${msgs.length} رسالة</span>
+              </div>
+              <div class="p-4 space-y-2.5 max-h-72 overflow-y-auto bg-slate-50/40">
+                ${renderMessagesHtml(msgs, true)}
+              </div>
+              <form data-admin-chat-form="${d.id}" class="p-3 border-t border-slate-200 bg-white flex gap-2">
+                <input type="text" placeholder="أرسل رسالة رسمية من الإدارة داخل هذا الخط..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-600" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-emerald-300 text-xs font-bold shrink-0">إرسال كإدارة</button>
+              </form>
+            </div>
+          `;
+        }).join('');
+
+        box.querySelectorAll('[data-del-msg]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            appState.messages = appState.messages.filter(m => m.id !== btn.dataset.delMsg);
+            saveState();
+            renderAdmin();
+            showToast('تم حذف الرسالة');
+          });
+        });
+
+        box.querySelectorAll('[data-admin-chat-form]').forEach(form => {
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const drvId = form.dataset.adminChatForm;
+            const input = form.querySelector('input');
+            if (!input.value.trim()) return;
+            sendChatMessage(drvId, 'admin', 'إدارة خط الجامعة', input.value);
+            input.value = '';
+            renderAdmin();
+            showToast('تم إرسال رسالة الإدارة داخل المحادثة');
+          });
+        });
+      }
+
+      else if (activeAdminTab === 'settings') {
+        box.innerHTML = `
+          <form id="adminSettingsForm" class="bg-white rounded-2xl border border-slate-200 p-5 max-w-md space-y-4 text-xs">
+            <div>
+              <label class="block font-bold mb-1">رمز الإدارة السري (PIN)</label>
+              <input id="setAdminPin" type="text" dir="ltr" value="${appState.adminPin}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold mb-1">عمولة الصالون (%)</label>
+                <input id="setCommSedan" type="number" min="0" max="50" value="${appState.commissionSedanPercent}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+              </div>
+              <div>
+                <label class="block font-bold mb-1">عمولة الستاركس (%)</label>
+                <input id="setCommStarex" type="number" min="0" max="50" value="${appState.commissionStarexPercent}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+              </div>
+              <div>
+                <label class="block font-bold mb-1">عمولة الكوستر/أخرى (%)</label>
+                <input id="setCommOther" type="number" min="0" max="50" value="${appState.commissionOtherPercent}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">قيمة تعويض التأخير الواحد (د.ع)</label>
+              <input id="setPenalty" type="number" min="0" step="500" value="${appState.delayPenaltyIqd}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold">حفظ الإعدادات</button>
+          </form>
+        `;
+        document.getElementById('adminSettingsForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const newPin = document.getElementById('setAdminPin').value.trim();
+          if (newPin.length >= 4) appState.adminPin = newPin;
+          appState.commissionSedanPercent = Math.max(0, Math.min(50, Number(document.getElementById('setCommSedan').value) || 0));
+          appState.commissionStarexPercent = Math.max(0, Math.min(50, Number(document.getElementById('setCommStarex').value) || 0));
+          appState.commissionOtherPercent = Math.max(0, Math.min(50, Number(document.getElementById('setCommOther').value) || 0));
+          appState.delayPenaltyIqd = Math.max(0, Number(document.getElementById('setPenalty').value) || 0);
+          saveState();
+          renderAdmin();
+          showToast('تم حفظ إعدادات الإدارة');
+        });
+      }
+      lucide.createIcons();
+    }
+
+    function showReceiptModal(s) {
+      const drv = appState.drivers.find(d => d.id === s.driverId);
+      const fee = Number(s.monthlyFee) || 0;
+      const comm = Math.round(fee * (appState.commissionRatePercent / 100));
+      const net = fee - comm;
+      openModal('وصل إلكتروني لولي الأمر', `
+        <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2 text-xs">
+          <p class="text-sm font-extrabold text-emerald-950">منصة خط الجامعة — إيصال دفع معتمد</p>
+          <p>الطالب/ة: <strong>${s.fullName}</strong></p>
+          <p>هاتف ولي الأمر: <strong dir="ltr">${s.guardianPhone}</strong></p>
+          <p>الخط / السائق: <strong>${drv ? drv.fullName + ' (' + drv.vehicleType + ')' : '-'}</strong></p>
+          <p>رقم الوصل: <strong dir="ltr">${s.receiptNo || 'REC-NEW'}</strong> | طريقة الدفع: <strong>${s.paymentMethod || 'زين كاش'}</strong></p>
+          <p>المبلغ المستلم: <strong>${formatIqd(fee)}</strong> | عمولتك (${commPct}%): <strong>${formatIqd(comm)}</strong> | صافي السائق: <strong>${formatIqd(net)}</strong></p>
+          <p class="font-bold text-emerald-800 pt-1">✓ تم فك إخفاء رقم السائق للطالب ويُسمح بالانطلاق الآن.</p>
+        </div>
+      `);
+    }
+
+    function safeIcons() {
+      try { if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons(); } catch (e) {}
+    }
+
+    // Defensive global runtime error handler (logs silently without breaking UI)
+    window.addEventListener('error', (ev) => {
+      try { console.error('[خط الجامعة] Error:', ev.message); } catch (e) {}
+    });
+
+    safeIcons();
+    initFirebase();
+  </script>
+</body>
+</html>
